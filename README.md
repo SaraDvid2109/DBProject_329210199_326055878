@@ -3,18 +3,16 @@
 ## 📌 Project Overview
 This project presents a robust relational database schema designed for a retail clothing store's procurement and inventory operations. The system manages the end-to-end supply chain process, from maintaining supplier relationships and detailed product catalogs to handling purchase orders and real-time inventory tracking.
 
-The architecture is normalized to **3NF** to ensure data integrity and eliminate redundancy, making it suitable for scalable retail management.
-
 ## 🏗️ Core Entities & Attributes
 The system is built around 7 core entities, each containing essential attributes for comprehensive data management:
 
-* **Suppliers**: Stores vendor contact information (`s_id`, `s_name`, `s_email`, `s_phone`, `s_city`).
+* **Suppliers**: Stores vendor contact information (`s_id`, `s_name`, `s_email`, `s_phone`, `s_address`).
 * **Products**: The high-level product catalog (`p_id`, `p_name`, `p_category`, `p_brand`, `p_description`).
 * **Product_Variants**: A **Weak Entity** representing specific items by size and color (`v_id`, `v_color`, `v_size`).
-* **Price_Lists**: Manages supplier-specific pricing, including effective dates and lead times (`pr_id`, `unit_cost`, `effective_date`, `min_order_qty`, `lead_time`).
-* **Purchase_Orders**: Tracks procurement transactions with vendors (`o_id`, `order_date`, `total_amount`, `order_status`, `expected_delivery`).
-* **Order_Items**: Detailed breakdown of items within each purchase order, tracking specific quantities and historical costs (`item_id`, `unit_cost`, `quantity`, `line_total`, `discount_percent`).
-* **Inventory**: Monitors stock levels and physical warehouse locations (`inv_id`, `quantity_on_hand`, `last_stock_check`, `warehouse_location`, `reorder_level`).
+* **Price_Lists**: Manages supplier-specific pricing, including effective dates and lead times (`price_id_id`, `unit_cost`, `effective_date`, `min_order_qty`, `lead_time`).
+* **Purchase_Orders**: Tracks procurement transactions with vendors (`order_id`, `order_date`, `total_amount`, `order_status`, `expected_delivery`).
+* **Order_Items**: Detailed breakdown of items within each purchase order, tracking specific quantities and historical costs (`item_id`, `unit_cost`, `quantity`, `line_total`, `discount_percent`, item_remarks).
+* **Inventory**: Monitors stock levels and physical warehouse locations (`inven_id`, `quantity_on_hand`, `last_stock_check`, `warehouse_location`, `reorder_level`).
 
 ## 🔗 Relationships & Business Logic
 
