@@ -68,25 +68,70 @@ Provide the following SQL scripts:
 
 - **Select All Data Script**  - The SQL script for selectAll tables is available in the repository:  
    **[View Select All](./Stage%201/scripts/selectAll.sql)**
+
   
-
 ## Data Population Methods
-To ensure a robust dataset of **5,000+ records** (with core tables exceeding **20,000+**), three methods were utilized:
 
-### 1. Python Scripts (Advanced Logic)
-Used for complex dependencies between brands and suppliers using the `Faker` library.
-* **Source:** `Stage 1/Programing/script1.py`
-* ![Python Screenshot](INSERT_PATH_TO_SCREENSHOT_HERE)
+#### First tool: using [Mockaroo](https://www.mockaroo.com/) to create csv files
+Used for generating standardized data for logistical entities.
+##### Entering data to **Warehouses** table:
+  
+- **Configuring data on Mockaroo:**
+![Mockaroo Config](./Stage%201/mockarooFiles/warehouses_data_MOCK_DATA_WEB.png)
 
-### 2. External Generation Tools (Mockaroo)
-Used for static entities like Categories and Suppliers to ensure standardized naming conventions.
-* **Source:** `Stage 1/mockarooFiles/suppliers_data_MOCK_DATA.csv`
-* ![Mockaroo Screenshot](INSERT_PATH_TO_SCREENSHOT_HERE)
+- **Importing csv to Database:**
+![pgAdmin Import](./Stage%201/mockarooFiles/warehouses_data_IMPORT.png)
 
-### 3. CSV/Direct SQL Import
-Initial warehouse locations and historical order headers were imported directly via the pgAdmin Import tool.
-* **Source:** `Stage 1/DataImportFiles/warehouses_data.csv`
-* ![Import Screenshot](INSERT_PATH_TO_SCREENSHOT_HERE)
+- **Results for `SELECT COUNT(*) FROM Warehouses;`:**
+  
+![Warehouse Count](./Stage%201/mockarooFiles/warehouses.png)
+
+**[View warehouses_data](./Stage%201/mockarooFiles/warehouses_data.csv)**
+
+
+#### Second tool: CSV / Direct Data Import
+Used for importing business entities from prepared datasets.
+##### Entering data to **Suppliers** table:
+- **Method:** Manually verified csv records imported via pgAdmin Import tool.
+
+- **Import Process:**
+![Suppliers Import](./Stage%201/DataImportFiles/suppliers_IMPORT.png)
+
+- **Results in Database:**
+![Suppliers Table](./Stage%201/DataImportFiles/suppliers.png)
+
+**[View suppliers_data](./Stage%201/DataImportFiles/suppliers_data.csv)**
+
+
+#### Third tool: Python Scripts (Advanced Logic)
+Used for large-scale tables requiring complex dependencies and the `Faker` library.
+##### Generating Data for Core Tables:
+- **Product Variants:** Automated generation of size/color matrices.
+- **Order Items:** Linking orders with randomized products and historical pricing.
+
+**Execution Results:**
+- **Product Variants:**
+![Variants Count](./Stage%201/Programing/product_variants.png)
+
+- **Order Items:**
+![Order Items Count](./Stage%201/Programing/order_items.png)
+
+**[View `script1.py`](./Stage%201/Programing/script1.py)** | **[View `script2.py`](./Stage%201/Programing/script2.py)**
+
+
+#### Fourth method: Direct SQL `INSERT` Commands
+Used for fixed, pre-defined business categories where manual control over the data was required.
+##### Entering data to **Category** table:
+- **Method:** Executing a series of SQL `INSERT` statements to define the store's departments.
+  
+- **SQL Implementation:**
+![Category SQL](./Stage%201/SQLInsert/Category_SQL_INSERT%20.png)
+
+- **Results in Database:**
+![Category Results](./Stage%201/SQLInsert/Category_DATABASE%20.png)
+
+- **Verification:**
+![Category Count](./Stage%201/scripts/category.png)
 
 
 ## Backup & Recovery
