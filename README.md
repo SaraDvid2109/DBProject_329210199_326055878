@@ -38,8 +38,8 @@ The system tracks the lifecycle of apparel products—from procurement via globa
 ### System Screens
 Based on our Top-Down analysis, we designed 4 main UI screens using Google AI Studio to visualize the system's final interface.
 
-* 📜 **[View Characterization PDF](./Stage%201/AI_Studio_Characterization.pdf)**
-* 🔗 **[Live Demo (AI Studio Link)](INSERT_YOUR_LINK_HERE)**
+* 📜 **[View Characterization](./Stage%201/AI_Studio_Characterization.pdf)**
+* 🔗 **[Live Demo (AI Studio Link)](https://ai.studio/apps/cb8ad709-f7b1-437a-82e3-774b19282ca4)**
 
 ---
 
