@@ -7,7 +7,7 @@
 
 
 ## Table of Contents
-- [Phase 1: Design and Build the Database](#phase-1-design-and-build-the-database)
+- [Stage 1: Design and Build the Database](#stage-1-design-and-build-the-database)
   - [Introduction](#-introduction)
   - [AI-Generated Prototypes](#-ai-generated-prototypes)
   - [ERD (Entity-Relationship Diagram)](#-erd-entity-relationship-diagram)
