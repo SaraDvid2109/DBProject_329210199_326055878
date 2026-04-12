@@ -95,7 +95,7 @@ Used for importing business entities from prepared datasets.
 - **Method:** Manually verified csv records imported via pgAdmin Import tool.
   
 - **Data Source (Excel/CSV):**
-![Suppliers Excel](./Stage%201/DataImportFiles/suppliers_EXCEL_CSV.csv)
+![Suppliers Excel](./Stage%201/DataImportFiles/suppliers_EXCEL_CSV.png)
 
 - **Import Process:**
 ![Suppliers Import](./Stage%201/DataImportFiles/suppliers_IMPORT.png)
@@ -139,7 +139,7 @@ Used for fixed, pre-defined business categories where manual control over the da
 ![Category SQL](./Stage%201/SQLInsert/Category_SQL_INSERT%20.png)
 
 - **Results in Database:**
-![Category Results](./Stage%201/SQLInsert/Category_DATABASE%20.png)
+![Category Results](./Stage%201/SQLInsert/CategoryE%20.png)
 
 
 ## Backup & Recovery
