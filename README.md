@@ -93,6 +93,9 @@ Used for generating standardized data for logistical entities.
 Used for importing business entities from prepared datasets.
 ##### Entering data to **Suppliers** table:
 - **Method:** Manually verified csv records imported via pgAdmin Import tool.
+  
+- **Data Source (Excel/CSV):**
+![Suppliers Excel](./Stage%201/DataImportFiles/suppliers_EXCEL_CSV.csv)
 
 - **Import Process:**
 ![Suppliers Import](./Stage%201/DataImportFiles/suppliers_IMPORT.png)
@@ -106,17 +109,25 @@ Used for importing business entities from prepared datasets.
 #### Third tool: Python Scripts (Advanced Logic)
 Used for large-scale tables requiring complex dependencies and the `Faker` library.
 ##### Generating Data for Core Tables:
-- **Product Variants:** Automated generation of size/color matrices.
-- **Order Items:** Linking orders with randomized products and historical pricing.
+- **Products & Variants:** Ensuring every product has a full size/color matrix.
+- **Orders & Items:** Automated generation of stock orders with randomized logic.
+
+**Execution Results (Database Counts):**
 
 **Execution Results:**
+- **Products:**
+![Products Count](./Stage%201/Programing/products.png)
+
 - **Product Variants:**
 ![Variants Count](./Stage%201/Programing/product_variants.png)
+
+- **Stock Orders:**
+![Stock Orders Count](./Stage%201/Programing/stock_orders.png)
 
 - **Order Items:**
 ![Order Items Count](./Stage%201/Programing/order_items.png)
 
-**[View `script1.py`](./Stage%201/Programing/script1.py)** | **[View `script2.py`](./Stage%201/Programing/script2.py)**
+**[View script1](./Stage%201/Programing/script1.py)** | **[View script2](./Stage%201/Programing/script2.py)**
 
 
 #### Fourth method: Direct SQL `INSERT` Commands
@@ -130,15 +141,10 @@ Used for fixed, pre-defined business categories where manual control over the da
 - **Results in Database:**
 ![Category Results](./Stage%201/SQLInsert/Category_DATABASE%20.png)
 
-- **Verification:**
-![Category Count](./Stage%201/scripts/category.png)
-
 
 ## Backup & Recovery
 Ensuring data safety is a core part of the system's maintenance.
 
 * **Data Backup:** We performed a full "Plain Text" SQL backup, exporting both the schema (tables, triggers) and the populated data.
-    * **[View Backup File](./Stage%201/backup/stage1_full_backup.sql)**
-    * ![Backup Screenshot](INSERT_PATH_TO_SCREENSHOT_HERE)
 * **Data Recovery:** The system can be fully restored using the pgAdmin Restore tool or by executing the generated `.sql` script in the Query Tool.
-    * ![Recovery Screenshot](INSERT_PATH_TO_SCREENSHOT_HERE)
+* **[View Backup File](./Stage%201/backup/stage1_full_backup.sql)**
