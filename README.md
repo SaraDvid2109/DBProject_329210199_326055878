@@ -139,7 +139,7 @@ Used for fixed, pre-defined business categories where manual control over the da
 ![Category SQL](./Stage%201/SQLInsert/Category_SQL_INSERT%20.png)
 
 - **Results in Database:**
-![Category Results](./Stage%201/SQLInsert/CategoryE%20.png)
+![Category Results](./Stage%201/SQLInsert/Category.png)
 
 
 ## Backup & Recovery
