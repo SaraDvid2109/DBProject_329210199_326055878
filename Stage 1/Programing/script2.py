@@ -81,7 +81,7 @@ try:
                 order_total_items += qty
 
                 cur.execute(
-                    """INSERT INTO order_items (order_items_id, unit_cost, quantity, discount_percent, item_remarks, order_id, v_id) 
+                    """INSERT INTO order_items (item_id, unit_cost, quantity, discount_percent, item_remarks, order_id, v_id) 
                        VALUES (%s, %s, %s, %s, %s, %s, %s)""",
                     (item_counter, round(unit_cost, 2), qty, discount, json.dumps({"brand": brand}), o_id, v_id)
                 )
