@@ -11,6 +11,7 @@
   - [Introduction](#introduction)
   - [AI-Generated Prototype](#ai-generated-prototype)
   - [Logical Design](#logical-design)
+  - [Data Dictionary](#data-dictionary)
   - [SQL Scripts](#sql-scripts)
   - [Data Population Methods](#data-population-methods)
   - [Backup & Recovery](#backup--recovery)
@@ -50,6 +51,87 @@ Our database is designed to **3NF (Third Normal Form)** to ensure data integrity
 | :--- | :--- |
 | **ERD** | ![ERD](./Stage%201/ERDAndDSTFiles/ERD_Diagram.png) |
 | **DSD** | ![DSD](./Stage%201/ERDAndDSTFiles/DSD_Schema1.png) |
+
+
+## Data Dictionary
+Detailed specification of the database tables, fields, and constraints.
+
+#### 1. WAREHOUSES Table
+**Role:** Manages the storage locations and inventory capacities across the chain.
+| Column Name | Data Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| **w_id** | NUMERIC(5) | PRIMARY KEY | Unique identifier for the warehouse. |
+| **capacity** | NUMERIC(15) | CHECK (>= 0) | Maximum storage volume capacity. |
+| **w_location** | VARCHAR(100) | - | Physical address or city of the warehouse. |
+| **w_phone** | VARCHAR(15) | - | Contact phone number for the location. |
+| **manager_name**| VARCHAR(50) | - | Name of the person managing the warehouse. |
+
+#### 2. CATEGORY Table
+**Role:** Defines the main product departments (e.g., Men's Wear, Shoes).
+| Column Name | Data Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| **c_id** | NUMERIC(5) | PRIMARY KEY | Unique identifier for the category. |
+| **c_name** | VARCHAR(50) | NOT NULL | Name of the department. |
+
+#### 3. PRODUCTS Table
+**Role:** Stores the core product catalog, including branding and base pricing.
+| Column Name | Data Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| **p_id** | NUMERIC(5) | PRIMARY KEY | Unique identifier for the base product. |
+| **p_name** | VARCHAR(50) | NOT NULL | Marketing name of the product. |
+| **p_brand** | VARCHAR(50) | CHECK (List) | Brand name (Zara, Nike, Levi's, Adidas, etc.). |
+| **p_description**| JSON | - | Metadata and technical specifications in JSON format. |
+| **p_price** | NUMERIC(10,2)| NOT NULL, >0 | Base retail price of the product. |
+| **c_id** | NUMERIC(5) | FOREIGN KEY | Reference to the CATEGORY table. |
+
+#### 4. PRODUCT_VARIANTS Table
+**Role:** The stock matrix, connecting specific sizes, colors, and fit types to warehouses.
+| Column Name | Data Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| **v_id** | NUMERIC(10) | PRIMARY KEY | Unique SKU for a specific size/color combination. |
+| **v_size** | VARCHAR(10) | - | Size value (e.g., S, M, XL or numeric values). |
+| **v_color** | VARCHAR(50) | CHECK (List) | Color name (Restricted to core color list). |
+| **body_category**| VARCHAR(50) | CHECK (List) | Target audience (Adults, Men, Kids, Infants, etc.). |
+| **fit_type** | VARCHAR(50) | CHECK (List) | Style of fit (Slim, Regular, Oversized, etc.). |
+| **quantity_on_hand**| NUMERIC(5) | CHECK (>= 0) | Current stock level available in the warehouse. |
+| **last_date** | DATE | DEFAULT TODAY | Last update date for the stock level. |
+| **p_id** | NUMERIC(5) | FOREIGN KEY | Reference to the parent product. |
+| **w_id** | NUMERIC(5) | FOREIGN KEY | Reference to the storage warehouse. |
+
+#### 5. SUPPLIERS Table
+**Role:** Stores contact information for manufacturers and third-party vendors.
+| Column Name | Data Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| **s_id** | NUMERIC(5) | PRIMARY KEY | Unique identifier for the supplier. |
+| **s_name** | VARCHAR(50) | NOT NULL | Official company name of the supplier. |
+| **s_address** | VARCHAR(100) | - | Office or factory physical address. |
+| **s_email** | VARCHAR(50) | UNIQUE, CHECK | Verified email address containing '@'. |
+| **s_phone** | VARCHAR(15) | - | Professional contact phone number. |
+
+#### 6. STOCK_ORDERS Table
+**Role:** Purchase order headers for tracking inventory replenishment requests.
+| Column Name | Data Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| **order_id** | NUMERIC(5) | PRIMARY KEY | Unique identifier for the purchase order. |
+| **order_date** | DATE | NOT NULL | Date when the order was placed. |
+| **order_status** | VARCHAR(50) | CHECK (List) | Current status (Pending, Shipped, Delivered). |
+| **expected_delivery**| DATE | CHECK (>=Date)| Anticipated delivery date from the supplier. |
+| **total_amount** | NUMERIC(10,2)| DEFAULT 0 | Total financial cost of the entire order. |
+| **total_items_count**| NUMERIC(10) | DEFAULT 0 | Total quantity sum of all items in the order. |
+| **s_id** | NUMERIC(5) | FOREIGN KEY | Link to the providing SUPPLIER. |
+
+#### 7. ORDER_ITEMS Table
+**Role:** Detailed line items within a stock order, linking orders to product variants.
+| Column Name | Data Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| **item_id** | NUMERIC(10) | PRIMARY KEY | Unique identifier for the specific line item. |
+| **unit_cost** | NUMERIC(10,2)| NOT NULL, >0 | Purchase price per unit at the time of order. |
+| **quantity** | NUMERIC(5) | NOT NULL, >0 | Number of units ordered for this variant. |
+| **discount_percent**| NUMERIC(5,2)| CHECK (0-40) | Discount rate applied (Max 40%). |
+| **item_remarks** | JSON | - | Specific notes or technical details for the item. |
+| **line_total** | NUMERIC(10,2)| GENERATED | Automated total: (Qty * Cost) * (1 - Discount). |
+| **order_id** | NUMERIC(5) | FOREIGN KEY | Reference to the parent STOCK_ORDER. |
+| **v_id** | NUMERIC(10) | FOREIGN KEY | Reference to the specific variant ordered. |
 
 
 ## SQL Scripts
