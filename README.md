@@ -9,7 +9,7 @@
 ## Table of Contents
 - [Stage 1: Design and Build the Database](#stage-1-design-and-build-the-database)
   - [Introduction](#-introduction)
-  - [AI-Generated Prototypes](#-ai-generated-prototypes)
+  - [AI-Generated Prototype](#-ai-generated-prototype)
   - [ERD (Entity-Relationship Diagram)](#-erd-entity-relationship-diagram)
   - [DSD (Data Structure Diagram)](#-dsd-data-structure-diagram)
   - [SQL Scripts](#-sql-scripts)
