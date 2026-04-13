@@ -8,14 +8,12 @@
 
 ## Table of Contents
 - [Stage 1: Design and Build the Database](#stage-1-design-and-build-the-database)
-  - [Introduction](#-introduction)
-  - [AI-Generated Prototype](#-ai-generated-prototype)
-  - [ERD (Entity-Relationship Diagram)](#-erd-entity-relationship-diagram)
-  - [DSD (Data Structure Diagram)](#-dsd-data-structure-diagram)
-  - [SQL Scripts](#-sql-scripts)
-  - [Data Population Methods](#-data-population-methods)
-  - [Backup & Recovery](#-backup--recovery)
-- [Phase 2: Integration](#phase-2-integration)
+  - [Introduction](#introduction)
+  - [AI-Generated Prototype](#ai-generated-prototype)
+  - [Logical Design](#logical-design)
+  - [SQL Scripts](#sql-scripts)
+  - [Data Population Methods](#data-population-methods)
+  - [Backup & Recovery](#backup--recovery)
 
 
 ## Introduction
