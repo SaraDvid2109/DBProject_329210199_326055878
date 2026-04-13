@@ -139,7 +139,7 @@ Used for fixed, pre-defined business categories where manual control over the da
 - **Results in Database:**
 ![Category Results](./Stage%201/SQLInsert/Category.png)
 
-**[View category_data](./Stage%201/SQLInsert/category_data.sql)**
+**[View category_data](./Stage%201/SQLInsert/category_data.sql)** 
 
 
 
