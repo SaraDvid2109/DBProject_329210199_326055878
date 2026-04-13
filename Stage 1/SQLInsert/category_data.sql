@@ -1,0 +1,16 @@
+INSERT INTO category (c_id, c_name) VALUES 
+(1, 'T-Shirts'),
+(2, 'Jeans'),
+(3, 'Dresses'),
+(4, 'Jackets & Coats'),
+(5, 'Activewear'),
+(6, 'Swimwear'),
+(7, 'Underwear'),
+(8, 'Shoes'),
+(9, 'Accessories'),
+(10, 'Suits'),
+(11, 'Skirts'),
+(12, 'Knitwear'),
+(13, 'Sleepwear'),
+(14, 'Bags'),
+(15, 'Jewelry');
