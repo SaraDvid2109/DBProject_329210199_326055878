@@ -246,12 +246,15 @@ Ensuring data safety is a core part of the system's maintenance.
 # Stage 2: Queries, Constraints & Indexes
 
 ## Stage 2 Files
+> All files are located in the **`שלב ב/`** folder (submission folder) and mirrored in `Stage 2/`.
+
 | File | Description |
 |:-----|:------------|
-| **[Queries.sql](./Stage%202/Queries.sql)** | 8 SELECT + 3 DELETE + 3 UPDATE queries |
-| **[Constraints.sql](./Stage%202/Constraints.sql)** | 3 new constraints via ALTER TABLE |
-| **[RollbackCommit.sql](./Stage%202/RollbackCommit.sql)** | ROLLBACK & COMMIT transaction demos |
-| **[Index.sql](./Stage%202/Index.sql)** | 3 indexes with before/after EXPLAIN ANALYZE |
+| **[Queries.sql](./שלב%20ב/Queries.sql)** | 8 SELECT (4 בשתי צורות) + 3 DELETE + 3 UPDATE |
+| **[Constraints.sql](./שלב%20ב/Constraints.sql)** | 3 אילוצים חדשים via ALTER TABLE |
+| **[RollbackCommit.sql](./שלב%20ב/RollbackCommit.sql)** | הדגמת ROLLBACK & COMMIT |
+| **[Index.sql](./שלב%20ב/Index.sql)** | 3 אינדקסים עם EXPLAIN ANALYZE לפני/אחרי |
+| **[Report.md](./שלב%20ב/Report.md)** | דוח הסברים — מוטיבציה ותועלת לאינדקסים ואילוצים |
 | **backup2** | Full database backup after Stage 2 changes |
 
 ---
