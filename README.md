@@ -245,7 +245,6 @@ Ensuring data safety is a core part of the system's maintenance.
 # Stage 2: Queries, Constraints & Indexes
 
 ## Stage 2 Files
-> All files are located in the **`Stage 2/`** folder.
 
 | File | Description |
 |:-----|:------------|
@@ -258,7 +257,7 @@ Ensuring data safety is a core part of the system's maintenance.
 
 
 ## SELECT Queries (Dual-Form)
-> Each of the following 4 queries is written in **two forms**. 
+Each of the following 4 queries is written in **two forms**. 
 An efficiency comparison is provided for each pair.
 
 ### Query 1 — ערך מלאי כולל לפי מחסן (Warehouse Stock Value)
@@ -448,7 +447,29 @@ JOIN SUPPLIERS s ON mo.s_id = s.s_id;
 **Description:** מציאת פריטי הזמנות עם הנחה, חישוב הסכום שנחסך לעומת מחיר מלא, מפורט לפי מותג, צבע, גודל, ותאריך (יום/חודש/שנה).
 **GUI Module:** "Order Items" screen — "Savings" column in order details.
 
-**[View Full Query](./Stage%202/Queries.sql)**
+```sql
+SELECT
+    p.p_brand,
+    p.p_name,
+    pv.v_color,
+    pv.v_size,
+    oi.quantity,
+    oi.unit_cost,
+    oi.discount_percent,
+    oi.line_total,
+    ROUND((oi.quantity * oi.unit_cost) - oi.line_total, 2) AS saved_amount,
+    so.order_id,
+    so.order_date,
+    EXTRACT(YEAR  FROM so.order_date)                    AS order_year,
+    EXTRACT(MONTH FROM so.order_date)                    AS order_month,
+    EXTRACT(DAY   FROM so.order_date)                    AS order_day
+FROM ORDER_ITEMS oi
+JOIN PRODUCT_VARIANTS pv ON oi.v_id = pv.v_id
+JOIN PRODUCTS p          ON pv.p_id = p.p_id
+JOIN STOCK_ORDERS so     ON oi.order_id = so.order_id
+WHERE oi.discount_percent > 0
+ORDER BY oi.discount_percent DESC, saved_amount DESC;
+```
 
 <img width="1600" height="903" alt="WhatsApp Image 2026-04-26 at 14 07 31 (5)" src="https://github.com/user-attachments/assets/198ee75b-4928-40e2-aa4d-f4fb142b9c05" />
 
@@ -457,7 +478,25 @@ JOIN SUPPLIERS s ON mo.s_id = s.s_id;
 **Description:** ספקים שלא ביצעו הזמנה מעל שנה (או בכלל), כולל תאריך ההזמנה האחרונה מפוצל לחודש ושנה.
 **GUI Module:** "Supplier Management" screen — "Inactive Suppliers" tab.
 
-**[View Full Query](./Stage%202/Queries.sql)**
+```sql
+SELECT
+    s.s_id,
+    s.s_name,
+    s.s_email,
+    s.s_phone,
+    s.s_address,
+    COUNT(so.order_id)                                   AS total_orders_ever,
+    MAX(so.order_date)                                   AS last_order_date,
+    EXTRACT(YEAR  FROM MAX(so.order_date))               AS last_order_year,
+    EXTRACT(MONTH FROM MAX(so.order_date))               AS last_order_month,
+    EXTRACT(DAY   FROM MAX(so.order_date))               AS last_order_day
+FROM SUPPLIERS s
+LEFT JOIN STOCK_ORDERS so ON s.s_id = so.s_id
+GROUP BY s.s_id, s.s_name, s.s_email, s.s_phone, s.s_address
+HAVING MAX(so.order_date) < CURRENT_DATE - INTERVAL '60 days'
+    OR MAX(so.order_date) IS NULL
+ORDER BY last_order_date ASC NULLS FIRST;
+```
 
 <img width="1600" height="812" alt="WhatsApp Image 2026-04-26 at 14 07 31 (6)" src="https://github.com/user-attachments/assets/637c0926-52c0-4276-b4f1-e92904055c62" />
 
@@ -466,7 +505,29 @@ JOIN SUPPLIERS s ON mo.s_id = s.s_id;
 **Description:** 5 הווריאציות (צבע+גודל) שהוזמנו הכי הרבה, עם סה"כ יחידות, הכנסה ותאריך הזמנה אחרון מפוצל.
 **GUI Module:** "Inventory" screen — "Top 5 Best Sellers" widget.
 
-**[View Full Query](./Stage%202/Queries.sql)**
+```sql
+SELECT
+    pv.v_id,
+    p.p_name,
+    p.p_brand,
+    pv.v_color,
+    pv.v_size,
+    pv.body_category,
+    COUNT(oi.item_id)                                    AS times_ordered,
+    SUM(oi.quantity)                                     AS total_units_ordered,
+    SUM(oi.line_total)                                   AS total_revenue,
+    MAX(so.order_date)                                   AS last_ordered_date,
+    EXTRACT(YEAR  FROM MAX(so.order_date))               AS last_ordered_year,
+    EXTRACT(MONTH FROM MAX(so.order_date))               AS last_ordered_month,
+    EXTRACT(DAY   FROM MAX(so.order_date))               AS last_ordered_day
+FROM PRODUCT_VARIANTS pv
+JOIN ORDER_ITEMS oi  ON pv.v_id = oi.v_id
+JOIN STOCK_ORDERS so ON oi.order_id = so.order_id
+JOIN PRODUCTS p      ON pv.p_id = p.p_id
+GROUP BY pv.v_id, p.p_name, p.p_brand, pv.v_color, pv.v_size, pv.body_category
+ORDER BY total_units_ordered DESC
+LIMIT 5;
+```
 
 <img width="1600" height="822" alt="WhatsApp Image 2026-04-26 at 14 07 31 (4)" src="https://github.com/user-attachments/assets/c07c13b1-09ed-4669-847a-cbb05e04dbff" />
 
@@ -475,7 +536,30 @@ JOIN SUPPLIERS s ON mo.s_id = s.s_id;
 **Description:** ווריאציות מוצרי ילדים/תינוקות שלא עודכנו מעל 6 חודשים, מפורטות לפי מחסן, מנהל, ותאריך עדכון אחרון (יום/חודש/שנה).
 **GUI Module:** "Warehouse Dashboard" screen — "Stale Stock Alert" tab.
 
-**[View Full Query](./Stage%202/Queries.sql)**
+```sql
+SELECT
+    w.w_id,
+    w.manager_name,
+    w.w_location,
+    w.w_phone,
+    p.p_name,
+    p.p_brand,
+    pv.v_color,
+    pv.v_size,
+    pv.body_category,
+    pv.quantity_on_hand,
+    pv.last_date                                         AS last_update_date,
+    EXTRACT(YEAR  FROM pv.last_date)                     AS update_year,
+    EXTRACT(MONTH FROM pv.last_date)                     AS update_month,
+    EXTRACT(DAY   FROM pv.last_date)                     AS update_day,
+    CURRENT_DATE - pv.last_date                         AS days_not_updated
+FROM WAREHOUSES w
+JOIN PRODUCT_VARIANTS pv ON w.w_id = pv.w_id
+JOIN PRODUCTS p          ON pv.p_id = p.p_id
+WHERE pv.body_category IN ('Kids', 'Infants')
+  AND pv.last_date < CURRENT_DATE - INTERVAL '1 year'
+ORDER BY days_not_updated DESC, w.w_id;
+```
 
 <img width="1600" height="824" alt="WhatsApp Image 2026-04-26 at 14 07 31 (3)" src="https://github.com/user-attachments/assets/3882a559-5249-4222-8c81-c6fb9fa6e0a7" />
 
@@ -484,60 +568,171 @@ JOIN SUPPLIERS s ON mo.s_id = s.s_id;
 
 ### DELETE 1 — מחיקת פריטי הזמנה ישנים עם הנחות חריגות
 **Description:** מוחק פריטי ORDER_ITEMS עם הנחה מעל 30% המשתייכים להזמנות שנמסרו לפני יותר משנתיים.
-> **Before:** Items with discount_percent > 30 and old delivered orders are shown 
-> **After:** Those items are removed from the system
 
-**[View DELETE 1](./Stage%202/Queries.sql)**
+```sql
+DELETE FROM ORDER_ITEMS
+WHERE discount_percent > 30
+  AND order_id IN (
+      SELECT order_id
+      FROM STOCK_ORDERS
+      WHERE order_date < CURRENT_DATE - INTERVAL '2 years'
+        AND order_status = 'Delivered'
+  );
+```
 
-![DELETE 1 Execution](./Stage%202/screenshots/delete1.png)
+**Before:**
+
+![DELETE 1 Before](./Stage%202/screenshots/delete1_before.png)
+
+**Confirmation:**
+
+![DELETE 1 Confirmation](./Stage%202/screenshots/delete1_confirmation.png)
+
+**After:**
+
+![DELETE 1 After](./Stage%202/screenshots/delete1_after.png)
 
 
 ### DELETE 2 — ניקוי ווריאציות מלאי ריק ללא היסטוריית הזמנות
 **Description:** מוחק ווריאציות עם quantity_on_hand = 0 שמעולם לא הופיעו בפריטי הזמנה — "מלאי מת".
 
-**[View DELETE 2](./Stage%202/Queries.sql)**
 
-![DELETE 2 Execution](./Stage%202/screenshots/delete2.png)
+```sql
+DELETE FROM PRODUCT_VARIANTS
+WHERE quantity_on_hand = 0
+  AND v_id NOT IN (
+      SELECT DISTINCT v_id
+      FROM ORDER_ITEMS
+  );
+```
+
+**Before:**
+
+![DELETE 2 Before](./Stage%202/screenshots/delete2_before.png)
+
+**Confirmation:**
+
+![DELETE 2 Confirmation](./Stage%202/screenshots/delete2_confirmation.png)
+
+**After:**
+
+![DELETE 2 After](./Stage%202/screenshots/delete2_after.png)
 
 
 ### DELETE 3 — מחיקת ספקים לא פעילים
 **Description:** מוחק ספקים ללא הזמנות פעילות (Pending/Shipped) שאחרון ההזמנות שלהם היה לפני יותר מ-3 שנים.
 
-**[View DELETE 3](./Stage%202/Queries.sql)**
+```sql
+DELETE FROM SUPPLIERS
+WHERE s_id NOT IN (
+    SELECT DISTINCT s_id
+    FROM STOCK_ORDERS
+    WHERE order_status IN ('Pending', 'Shipped')
+)
+  AND s_id IN (
+    SELECT s_id
+    FROM STOCK_ORDERS
+    GROUP BY s_id
+    HAVING MAX(order_date) < CURRENT_DATE - INTERVAL '3 years'
+);
+```
 
-![DELETE 3 Execution](./Stage%202/screenshots/delete3.png)
+**Before:**
+
+![DELETE 3 Before](./Stage%202/screenshots/delete3_before.png)
+
+**Confirmation:**
+
+![DELETE 3 Confirmation](./Stage%202/screenshots/delete3_confirmation.png)
+
+**After:**
+
+![DELETE 3 After](./Stage%202/screenshots/delete3_after.png)
 
 
 ## UPDATE Queries
 
 ### UPDATE 1 — סנכרון סטטוס הזמנות Shipped → Delivered
 **Description:** מעדכן הזמנות מ-`Shipped` ל-`Delivered` כאשר תאריך האספקה הצפוי כבר עבר.
-> **Before:** Orders with status Shipped and expected_delivery < CURRENT_DATE
-> **After:** Those orders are updated to Delivered
 
-**[View UPDATE 1](./Stage%202/Queries.sql)**
+```sql
+UPDATE STOCK_ORDERS
+SET order_status = 'Delivered'
+WHERE order_status = 'Shipped'
+  AND expected_delivery < CURRENT_DATE;
+```
 
-![UPDATE 1 Execution](./Stage%202/screenshots/update1.png)
+**Before:**
+
+![UPDATE 1 Before](./Stage%202/screenshots/update1_before.png)
+
+**Confirmation:**
+
+![UPDATE 1 Confirmation](./Stage%202/screenshots/update1_confirmation.png)
+
+**After:**
+
+![UPDATE 1 After](./Stage%202/screenshots/update1_after.png)
 
 
 ### UPDATE 2 — הפחתת מחיר מוצרי H&M שלא הוזמנו
 **Description:** מוריד 10% ממחיר מוצרי H&M שלא נכללו בשום הזמנה בחצי השנה האחרונה — מבצע "סחורה תקועה".
-> **Before:** Original prices of H&M products
-> **After:** 10% price reduction applied to relevant products
 
-**[View UPDATE 2](./Stage%202/Queries.sql)**
+```sql
+UPDATE PRODUCTS
+SET p_price = ROUND(p_price * 0.90, 2)
+WHERE p_brand = 'H&M'
+  AND p_id NOT IN (
+      SELECT DISTINCT p.p_id
+      FROM PRODUCTS p
+      JOIN PRODUCT_VARIANTS pv ON p.p_id = pv.p_id
+      JOIN ORDER_ITEMS oi      ON pv.v_id = oi.v_id
+      JOIN STOCK_ORDERS so     ON oi.order_id = so.order_id
+      WHERE so.order_date >= CURRENT_DATE - INTERVAL '6 months'
+  );
+```
 
-![UPDATE 2 Execution](./Stage%202/screenshots/update2.png)
+**Before:**
+
+![UPDATE 2 Before](./Stage%202/screenshots/update2_before.png)
+
+**Confirmation:**
+
+![UPDATE 2 Confirmation](./Stage%202/screenshots/update2_confirmation.png)
+
+**After:**
+
+![UPDATE 2 After](./Stage%202/screenshots/update2_after.png)
 
 
 ### UPDATE 3 — עדכון כותרת מנהלי מחסנים פעילים
 **Description:** מוסיף את הקידומת "Senior Manager - " לשם מנהלי מחסנים שקיבלו הזמנות אחרי ינואר 2024 ויש להם יותר מ-100 ווריאציות שונות.
-> **Before:** manager_name = "John Smith"
-> **After:** manager_name = "Senior Manager - John Smith"
 
-**[View UPDATE 3](./Stage%202/Queries.sql)**
+```sql
+UPDATE WAREHOUSES
+SET manager_name = 'Senior Manager - ' || manager_name
+WHERE w_id IN (
+    SELECT DISTINCT pv.w_id
+    FROM PRODUCT_VARIANTS pv
+    JOIN ORDER_ITEMS oi ON pv.v_id = oi.v_id
+    JOIN STOCK_ORDERS so ON oi.order_id = so.order_id
+    WHERE so.order_date > '2024-01-01'
+    GROUP BY pv.w_id
+    HAVING COUNT(DISTINCT pv.v_id) > 100
+);
+```
 
-![UPDATE 3 Execution](./Stage%202/screenshots/update3.png)
+**Before:**
+
+![UPDATE 3 Before](./Stage%202/screenshots/update3_before.png)
+
+**Confirmation:**
+
+![UPDATE 3 Confirmation](./Stage%202/screenshots/update3_confirmation.png)
+
+**After:**
+
+![UPDATE 3 After](./Stage%202/screenshots/update3_after.png)
 
 
 ## Rollback & Commit
