@@ -15,6 +15,7 @@
   - [SQL Scripts](#sql-scripts)
   - [Data Population Methods](#data-population-methods)
   - [Backup & Recovery](#backup--recovery)
+
 - [Stage 2: Queries, Constraints & Indexes](#stage-2-queries-constraints--indexes)
   - [SELECT Queries (Dual-Form)](#select-queries-dual-form)
   - [SELECT Queries (Single-Form)](#select-queries-single-form)
@@ -232,7 +233,6 @@ Used for fixed, pre-defined business categories where manual control over the da
 **[View category_data](./Stage%201/SQLInsert/category_data.sql)** 
 
 
-
 ## Backup & Recovery
 Ensuring data safety is a core part of the system's maintenance.
 
@@ -240,37 +240,34 @@ Ensuring data safety is a core part of the system's maintenance.
 * **Data Recovery:** The system can be fully restored using the pgAdmin Restore tool or by executing the generated `.sql` script in the Query Tool.
 * **[View Backup File](./Stage%201/backup/stage1_full_backup.sql)**
 
-
 ---
 
 # Stage 2: Queries, Constraints & Indexes
 
 ## Stage 2 Files
-> All files are located in the **`שלב ב/`** folder (submission folder) and mirrored in `Stage 2/`.
+> All files are located in the **`Stage 2/`** folder.
 
 | File | Description |
 |:-----|:------------|
-| **[Queries.sql](./שלב%20ב/Queries.sql)** | 8 SELECT (4 בשתי צורות) + 3 DELETE + 3 UPDATE |
-| **[Constraints.sql](./שלב%20ב/Constraints.sql)** | 3 אילוצים חדשים via ALTER TABLE |
-| **[RollbackCommit.sql](./שלב%20ב/RollbackCommit.sql)** | הדגמת ROLLBACK & COMMIT |
-| **[Index.sql](./שלב%20ב/Index.sql)** | 3 אינדקסים עם EXPLAIN ANALYZE לפני/אחרי |
-| **[Report.md](./שלב%20ב/Report.md)** | דוח הסברים — מוטיבציה ותועלת לאינדקסים ואילוצים |
+| **[Queries.sql](./Stage%202/Queries.sql)** | 8 SELECT queries (4 in dual-form) + 3 DELETE + 3 UPDATE |
+| **[Constraints.sql](./Stage%202/Constraints.sql)** | 3 new constraints via ALTER TABLE |
+| **[RollbackCommit.sql](./Stage%202/RollbackCommit.sql)** | ROLLBACK & COMMIT demonstration |
+| **[Index.sql](./Stage%202/Index.sql)** | 3 indexes with EXPLAIN ANALYZE before/after |
+| **[Report.md](./Stage%202/Report.md)** | Explanations report — motivation and benefits for indexes and constraints |
 | **backup2** | Full database backup after Stage 2 changes |
 
----
 
 ## SELECT Queries (Dual-Form)
-> Each of the following 4 queries is written in **two forms**. An efficiency comparison is provided for each pair.
-
----
+> Each of the following 4 queries is written in **two forms**. 
+An efficiency comparison is provided for each pair.
 
 ### Query 1 — ערך מלאי כולל לפי מחסן (Warehouse Stock Value)
 
-**תיאור:** מחשבת את ערך המלאי הכולל בכל מחסן, מספר ווריאציות המוצרים המאוחסנות, ופרטי המנהל. מאפשרת לניהול לדעת אילו מחסנים מחזיקים סחורה בעלת ערך גבוה.
+**Description:** מחשבת את ערך המלאי הכולל בכל מחסן, מספר ווריאציות המוצרים המאוחסנות, ופרטי המנהל. מאפשרת לניהול לדעת אילו מחסנים מחזיקים סחורה בעלת ערך גבוה.
 
-**שימוש בממשק:** מסך "Warehouse Dashboard" — טבלת סיכום ערך מלאי לפי מחסן.
+**GUI Module:** "Warehouse Dashboard" screen — inventory value summary table per warehouse.
 
-**צורה א' — JOIN ישיר:**
+**Form A — Direct JOIN:**
 ```sql
 SELECT
     w.w_id, w.manager_name, w.w_location,
@@ -283,7 +280,9 @@ GROUP BY w.w_id, w.manager_name, w.w_location
 ORDER BY total_stock_value DESC;
 ```
 
-**צורה ב' — Correlated Subquery:**
+![Query 1 Execution](./Stage%202/screenshots/query1.png)
+
+**Form B — Correlated Subquery:**
 ```sql
 SELECT
     w.w_id, w.manager_name, w.w_location,
@@ -297,22 +296,23 @@ FROM WAREHOUSES w
 ORDER BY total_stock_value DESC;
 ```
 
-**השוואת יעילות:**
-| | צורה א' (JOIN) | צורה ב' (Correlated Subquery) |
-|:--|:--|:--|
-| **מספר סריקות** | סריקה אחת של כל הטבלאות | N סריקות — אחת לכל מחסן |
-| **אופטמיזציה** | PostgreSQL מבצע Hash Join + Group By | מריצה תת-שאילתה לכל שורה |
-| **יעיל יותר** | ✅ **צורה א'** | ❌ יקר עם הגדלת מחסנים |
+![Query 1 Form B Execution](./Stage%202/screenshots/query1_form_b.png)
 
----
+**Efficiency Comparison:**
+| | Form A (JOIN) | Form B (Correlated Subquery) |
+|:--|:--|:--|
+| **Scans** | Single scan of all tables | N scans — one per warehouse |
+| **Optimization** | PostgreSQL uses Hash Join + Group By | Runs a subquery per row |
+| **More Efficient** | **Form A** | Expensive as warehouse count grows |
+
 
 ### Query 2 — ספקים פעילים רבעון נוכחי (Active Suppliers This Quarter)
 
-**תיאור:** מציאת ספקים שביצעו לפחות הזמנה אחת ברבעון הנוכחי, כולל ספירת הזמנות, סכום כולל, ותאריך ההזמנה הראשונה.
+**Description:** מציאת ספקים שביצעו לפחות הזמנה אחת ברבעון הנוכחי, כולל ספירת הזמנות, סכום כולל, ותאריך ההזמנה הראשונה.
 
-**שימוש בממשק:** מסך "Supplier Management" — פאנל "Active This Quarter" לצורך ניהול משא ומתן.
+**GUI Module:** "Supplier Management" screen — "Active This Quarter" panel for negotiation management.
 
-**צורה א' — JOIN + HAVING:**
+**Form A — JOIN + HAVING:**
 ```sql
 SELECT s.s_id, s.s_name, s.s_email,
     COUNT(so.order_id)  AS orders_this_quarter,
@@ -327,7 +327,9 @@ HAVING COUNT(so.order_id) >= 1
 ORDER BY total_value DESC;
 ```
 
-**צורה ב' — IN עם Subquery:**
+![Query 2 Execution](./Stage%202/screenshots/query2.png)
+
+**Form B — IN with Subquery:**
 ```sql
 SELECT s.s_id, s.s_name, s.s_email, ...
 FROM SUPPLIERS s
@@ -340,22 +342,23 @@ WHERE s.s_id IN (
 GROUP BY s.s_id, s.s_name, s.s_email;
 ```
 
-**השוואת יעילות:**
-| | צורה א' (JOIN) | צורה ב' (IN + Subquery) |
-|:--|:--|:--|
-| **כפל סריקה** | סריקה אחת של STOCK_ORDERS | STOCK_ORDERS נסרקת פעמיים |
-| **Materialization** | אין | תת-השאילתה עלולה להיות materialized |
-| **יעיל יותר** | ✅ **צורה א'** | ❌ כפל עבודה |
+![Query 2 Form B Execution](./Stage%202/screenshots/query2_form_b.png)
 
----
+**Efficiency Comparison:**
+| | Form A (JOIN) | Form B (IN + Subquery) |
+|:--|:--|:--|
+| **Duplicate Scan** | Single scan of STOCK_ORDERS | STOCK_ORDERS scanned twice |
+| **Materialization** | None | Subquery may be materialized |
+| **More Efficient** | **Form A** | Duplicate work |
+
 
 ### Query 3 — התראת Low Stock לפי מוצר (Low Stock Alert)
 
-**תיאור:** מוצרים שהכמות הממוצעת בכל ווריאציותיהם נמוכה מ-50, מפורטים לפי קטגוריה ומותג, עם תאריך עדכון אחרון מפוצל לפי יום/חודש/שנה.
+**Description:** מוצרים שהכמות הממוצעת בכל ווריאציותיהם נמוכה מ-50, מפורטים לפי קטגוריה ומותג, עם תאריך עדכון אחרון מפוצל לפי יום/חודש/שנה.
 
-**שימוש בממשק:** מסך "Inventory Alerts" — רשימת מוצרים לרכישה דחופה.
+**GUI Module:** "Inventory Alerts" screen — list of products requiring urgent replenishment.
 
-**צורה א' — GROUP BY + HAVING ישיר:**
+**Form A — Direct GROUP BY + HAVING:**
 ```sql
 SELECT p.p_id, p.p_name, p.p_brand, c.c_name AS category,
     COUNT(pv.v_id)                      AS variant_count,
@@ -372,7 +375,9 @@ HAVING AVG(pv.quantity_on_hand) < 50
 ORDER BY avg_qty ASC;
 ```
 
-**צורה ב' — Derived Table (subquery in FROM):**
+![Query 3 Execution](./Stage%202/screenshots/query3.png)
+
+**Form B — Derived Table (subquery in FROM):**
 ```sql
 SELECT sub.p_id, sub.p_name, sub.p_brand, c.c_name AS category, ...
 FROM (
@@ -386,22 +391,23 @@ FROM (
 JOIN CATEGORY c ON sub.c_id = c.c_id;
 ```
 
-**השוואת יעילות:**
-| | צורה א' (GROUP BY ישיר) | צורה ב' (Derived Table) |
-|:--|:--|:--|
-| **Temp Result** | אין | יוצרת temp result set בזיכרון |
-| **Push-down** | PostgreSQL מבצע HAVING push-down | מוגבל בסביבת derived table |
-| **יעיל יותר** | ✅ **צורה א'** | ❌ overhead של result materialization |
+![Query 3 Form B Execution](./Stage%202/screenshots/query3_form_b.png)
 
----
+**Efficiency Comparison:**
+| | Form A (Direct GROUP BY) | Form B (Derived Table) |
+|:--|:--|:--|
+| **Temp Result** | None | Creates a temp result set in memory |
+| **Push-down** | PostgreSQL performs HAVING push-down | Limited inside derived table context |
+| **More Efficient** | **Form A** | Overhead of result materialization |
+
 
 ### Query 4 — דוח חודשי לפי ספק (Monthly BI Report)
 
-**תיאור:** ניתוח הזמנות שנשלחו/נמסרו לפי חודש ושנה וספק: ספירת הזמנות, הכנסה, ממוצע ימי אספקה, וסה"כ פריטים. משמש לדוח BI לניהול בכיר.
+**Description:** ניתוח הזמנות שנשלחו/נמסרו לפי חודש ושנה וספק: ספירת הזמנות, הכנסה, ממוצע ימי אספקה, וסה"כ פריטים. משמש לדוח BI לניהול בכיר.
 
-**שימוש בממשק:** מסך "Executive Dashboard" — גרף מגמות רכישה חודשיות.
+**GUI Module:** "Executive Dashboard" screen — monthly purchasing trend chart.
 
-**צורה א' — GROUP BY ישיר:**
+**Form A — Direct GROUP BY:**
 ```sql
 SELECT
     EXTRACT(YEAR  FROM so.order_date) AS order_year,
@@ -417,7 +423,9 @@ GROUP BY EXTRACT(YEAR FROM so.order_date), EXTRACT(MONTH FROM so.order_date), s.
 ORDER BY order_year DESC, order_month DESC, monthly_revenue DESC;
 ```
 
-**צורה ב' — CTE (WITH clause):**
+![Query 4 Execution](./Stage%202/screenshots/query4.png)
+
+**Form B — CTE (WITH clause):**
 ```sql
 WITH monthly_orders AS (
     SELECT EXTRACT(YEAR FROM so.order_date) AS order_year,
@@ -432,160 +440,188 @@ FROM monthly_orders mo
 JOIN SUPPLIERS s ON mo.s_id = s.s_id;
 ```
 
-**השוואת יעילות:**
-| | צורה א' (GROUP BY) | צורה ב' (CTE) |
-|:--|:--|:--|
-| **PostgreSQL Behavior** | אופטמיזציה אוטומטית בשאילתה אחת | CTE לא-materialized (v12+) — שקול |
-| **קריאות** | פחות קריאה | ✅ קריאה וניתנת לתחזוקה |
-| **יעיל יותר (runtime)** | ✅ **צורה א'** (קמעונאית יותר) | שקול ב-v12+, אך גמיש יותר |
+![Query 4 Form B Execution](./Stage%202/screenshots/query4_form_b.png)
 
----
+**Efficiency Comparison:**
+| | Form A (GROUP BY) | Form B (CTE) |
+|:--|:--|:--|
+| **PostgreSQL Behavior** | Automatic optimization in a single query | Non-materialized CTE (v12+) — comparable |
+| **Readability** | Less readable | Readable and maintainable |
+| **More Efficient (runtime)** | **Form A** (slightly faster) | Comparable in v12+, but more flexible |
+
 
 ## SELECT Queries (Single-Form)
 
 ### Query 5 — ניתוח הנחות על פריטי הזמנה (Discount Analysis)
-**תיאור:** מציאת פריטי הזמנות עם הנחה, חישוב הסכום שנחסך לעומת מחיר מלא, מפורט לפי מותג, צבע, גודל, ותאריך (יום/חודש/שנה).
-**שימוש בממשק:** מסך "Order Items" — עמודת "Savings" בפירוט הזמנה.
+**Description:** מציאת פריטי הזמנות עם הנחה, חישוב הסכום שנחסך לעומת מחיר מלא, מפורט לפי מותג, צבע, גודל, ותאריך (יום/חודש/שנה).
+**GUI Module:** "Order Items" screen — "Savings" column in order details.
 
 **[View Full Query](./Stage%202/Queries.sql)**
 
----
+![Query 5 Execution](./Stage%202/screenshots/query5.png)
+
 
 ### Query 6 — ספקים רדומים (Dormant Suppliers)
-**תיאור:** ספקים שלא ביצעו הזמנה מעל שנה (או בכלל), כולל תאריך ההזמנה האחרונה מפוצל לחודש ושנה.
-**שימוש בממשק:** מסך "Supplier Management" — כרטיסיית "Inactive Suppliers".
+**Description:** ספקים שלא ביצעו הזמנה מעל שנה (או בכלל), כולל תאריך ההזמנה האחרונה מפוצל לחודש ושנה.
+**GUI Module:** "Supplier Management" screen — "Inactive Suppliers" tab.
 
 **[View Full Query](./Stage%202/Queries.sql)**
 
----
+![Query 6 Execution](./Stage%202/screenshots/query6.png)
+
 
 ### Query 7 — TOP 5 ווריאציות פופולריות (Best Sellers)
-**תיאור:** 5 הווריאציות (צבע+גודל) שהוזמנו הכי הרבה, עם סה"כ יחידות, הכנסה ותאריך הזמנה אחרון מפוצל.
-**שימוש בממשק:** מסך "Inventory" — ווידג'ט "Top 5 Best Sellers".
+**Description:** 5 הווריאציות (צבע+גודל) שהוזמנו הכי הרבה, עם סה"כ יחידות, הכנסה ותאריך הזמנה אחרון מפוצל.
+**GUI Module:** "Inventory" screen — "Top 5 Best Sellers" widget.
 
 **[View Full Query](./Stage%202/Queries.sql)**
 
----
+![Query 7 Execution](./Stage%202/screenshots/query7.png)
+
 
 ### Query 8 — מלאי ילדים ישן (Stale Kids Inventory Alert)
-**תיאור:** ווריאציות מוצרי ילדים/תינוקות שלא עודכנו מעל 6 חודשים, מפורטות לפי מחסן, מנהל, ותאריך עדכון אחרון (יום/חודש/שנה).
-**שימוש בממשק:** מסך "Warehouse Dashboard" — לשונית "Stale Stock Alert".
+**Description:** ווריאציות מוצרי ילדים/תינוקות שלא עודכנו מעל 6 חודשים, מפורטות לפי מחסן, מנהל, ותאריך עדכון אחרון (יום/חודש/שנה).
+**GUI Module:** "Warehouse Dashboard" screen — "Stale Stock Alert" tab.
 
 **[View Full Query](./Stage%202/Queries.sql)**
 
----
+![Query 8 Execution](./Stage%202/screenshots/query8.png)
+
 
 ## DELETE Queries
 
 ### DELETE 1 — מחיקת פריטי הזמנה ישנים עם הנחות חריגות
-**תיאור:** מוחק פריטי ORDER_ITEMS עם הנחה מעל 30% המשתייכים להזמנות שנמסרו לפני יותר משנתיים.
-> **לפני:** מוצגים פריטים עם discount_percent > 30 והזמנות ישנות  
-> **אחרי:** אותם פריטים הוסרו מהמערכת
+**Description:** מוחק פריטי ORDER_ITEMS עם הנחה מעל 30% המשתייכים להזמנות שנמסרו לפני יותר משנתיים.
+> **Before:** Items with discount_percent > 30 and old delivered orders are shown 
+> **After:** Those items are removed from the system
 
 **[View DELETE 1](./Stage%202/Queries.sql)**
 
----
+![DELETE 1 Execution](./Stage%202/screenshots/delete1.png)
+
 
 ### DELETE 2 — ניקוי ווריאציות מלאי ריק ללא היסטוריית הזמנות
-**תיאור:** מוחק ווריאציות עם quantity_on_hand = 0 שמעולם לא הופיעו בפריטי הזמנה — "מלאי מת".
+**Description:** מוחק ווריאציות עם quantity_on_hand = 0 שמעולם לא הופיעו בפריטי הזמנה — "מלאי מת".
 
 **[View DELETE 2](./Stage%202/Queries.sql)**
 
----
+![DELETE 2 Execution](./Stage%202/screenshots/delete2.png)
+
 
 ### DELETE 3 — מחיקת ספקים לא פעילים
-**תיאור:** מוחק ספקים ללא הזמנות פעילות (Pending/Shipped) שאחרון ההזמנות שלהם היה לפני יותר מ-3 שנים.
+**Description:** מוחק ספקים ללא הזמנות פעילות (Pending/Shipped) שאחרון ההזמנות שלהם היה לפני יותר מ-3 שנים.
 
 **[View DELETE 3](./Stage%202/Queries.sql)**
 
----
+![DELETE 3 Execution](./Stage%202/screenshots/delete3.png)
+
 
 ## UPDATE Queries
 
 ### UPDATE 1 — סנכרון סטטוס הזמנות Shipped → Delivered
-**תיאור:** מעדכן הזמנות מ-`Shipped` ל-`Delivered` כאשר תאריך האספקה הצפוי כבר עבר.
-> **לפני:** הזמנות בסטטוס Shipped עם expected_delivery < CURRENT_DATE  
-> **אחרי:** אותן הזמנות עדכנו לסטטוס Delivered
+**Description:** מעדכן הזמנות מ-`Shipped` ל-`Delivered` כאשר תאריך האספקה הצפוי כבר עבר.
+> **Before:** Orders with status Shipped and expected_delivery < CURRENT_DATE
+> **After:** Those orders are updated to Delivered
 
 **[View UPDATE 1](./Stage%202/Queries.sql)**
 
----
+![UPDATE 1 Execution](./Stage%202/screenshots/update1.png)
+
 
 ### UPDATE 2 — הפחתת מחיר מוצרי H&M שלא הוזמנו
-**תיאור:** מוריד 10% ממחיר מוצרי H&M שלא נכללו בשום הזמנה בחצי השנה האחרונה — מבצע "סחורה תקועה".
-> **לפני:** מחיר מוצרי H&M המקוריים  
-> **אחרי:** מחיר מופחת ב-10% למוצרים הרלוונטיים
+**Description:** מוריד 10% ממחיר מוצרי H&M שלא נכללו בשום הזמנה בחצי השנה האחרונה — מבצע "סחורה תקועה".
+> **Before:** Original prices of H&M products
+> **After:** 10% price reduction applied to relevant products
 
 **[View UPDATE 2](./Stage%202/Queries.sql)**
 
----
+![UPDATE 2 Execution](./Stage%202/screenshots/update2.png)
+
 
 ### UPDATE 3 — עדכון כותרת מנהלי מחסנים פעילים
-**תיאור:** מוסיף את הקידומת "Senior Manager - " לשם מנהלי מחסנים שקיבלו הזמנות אחרי ינואר 2024 ויש להם יותר מ-100 ווריאציות שונות.
-> **לפני:** manager_name = "John Smith"  
-> **אחרי:** manager_name = "Senior Manager - John Smith"
+**Description:** מוסיף את הקידומת "Senior Manager - " לשם מנהלי מחסנים שקיבלו הזמנות אחרי ינואר 2024 ויש להם יותר מ-100 ווריאציות שונות.
+> **Before:** manager_name = "John Smith"
+> **After:** manager_name = "Senior Manager - John Smith"
 
 **[View UPDATE 3](./Stage%202/Queries.sql)**
 
----
+![UPDATE 3 Execution](./Stage%202/screenshots/update3.png)
+
 
 ## Rollback & Commit
 
 **[View Full RollbackCommit.sql](./Stage%202/RollbackCommit.sql)**
 
 ### Demo A — ROLLBACK
-| שלב | תיאור | מצב ה-DB |
+| Step | Description | DB State |
 |:----|:-------|:---------|
-| **לפני** | SELECT מחירי H&M לפני העדכון | מחירים מקוריים |
-| **תוך Transaction** | UPDATE מחיר ב-+15% | מחירים מוגדלים (עדיין לא committed) |
-| **אחרי ROLLBACK** | DB חזר למצב הקודם | מחירים מקוריים בדיוק כמו לפני |
+| **Before** | SELECT H&M prices before update | Original prices |
+| **During Transaction** | UPDATE price by +15% | Increased prices (not yet committed) |
+| **After ROLLBACK** | DB reverted to previous state | Original prices exactly as before |
+
+![Rollback Demo Execution](./Stage%202/screenshots/rollback.png)
+
 
 ### Demo B — COMMIT
-| שלב | תיאור | מצב ה-DB |
+| Step | Description | DB State |
 |:----|:-------|:---------|
-| **לפני** | SELECT הזמנות Shipped שעברו תאריך אספקה | הזמנות בסטטוס Shipped |
-| **תוך Transaction** | UPDATE → Delivered | הזמנות בסטטוס Delivered (לא committed) |
-| **אחרי COMMIT** | שינויים קבועים | הזמנות נשארות Delivered גם לאחר סגירת חיבור |
+| **Before** | SELECT Shipped orders past delivery date | Orders with Shipped status |
+| **During Transaction** | UPDATE to Delivered | Orders with Delivered status (not committed) |
+| **After COMMIT** | Changes are permanent | Orders remain Delivered after connection close |
 
----
+![Commit Demo Execution](./Stage%202/screenshots/commit.png)
+
 
 ## Constraints
 
 **[View Full Constraints.sql](./Stage%202/Constraints.sql)**
 
-### Constraint 1 — `chk_luxury_min_price` על PRODUCTS
-**תיאור:** מוצרי Gucci ו-Prada חייבים לעלות לפחות 50 ש"ח.  
-**מוטיבציה:** מניעת טעות הזנת מחיר זניח לפריטי יוקרה שעלולה לגרום להפסד עסקי.  
-**בדיקת הפרה:** הכנסת מוצר Gucci במחיר 10 ← `ERROR: violates check constraint "chk_luxury_min_price"`
+### Constraint 1 — `chk_luxury_min_price` on PRODUCTS
+**Description:** מוצרי Gucci ו-Prada חייבים לעלות לפחות 50 ש"ח.
+**Motivation:** Prevents entering a negligible price for luxury items, which could cause financial loss.
+**Violation Test:** Inserting a Gucci product at price 10 -> `ERROR: violates check constraint "chk_luxury_min_price"`
 
-### Constraint 2 — `chk_max_delivery_gap` על STOCK_ORDERS
-**תיאור:** תאריך אספקה צפוי לא יכול להיות יותר מ-365 יום מתאריך ההזמנה.  
-**מוטיבציה:** מניעת טעות הקשה של שנים שגויות בתאריך האספקה.  
-**בדיקת הפרה:** הכנסת הזמנה עם expected_delivery = today + 400 ← שגיאה.
+![Constraint 1 Execution](./Stage%202/screenshots/constraint1.png)
 
-### Constraint 3 — `chk_quantity_range` על ORDER_ITEMS
-**תיאור:** כמות בפריט הזמנה חייבת להיות בין 1 ל-10,000.  
-**מוטיבציה:** מניעת הכנסת כמות 0 (כשל לוגי) או כמות בלתי סבירה כמו 1,000,000 (טעות הקשה).  
-**בדיקת הפרה:** quantity = 0 ← שגיאה. quantity = 15000 ← שגיאה.
+### Constraint 2 — `chk_max_delivery_gap` on STOCK_ORDERS
+**Description:** תאריך אספקה צפוי לא יכול להיות יותר מ-365 יום מתאריך ההזמנה.
+**Motivation:** Prevents typing errors with wrong years in the delivery date.
+**Violation Test:** Inserting an order with expected_delivery = today + 400 -> error.
 
----
+![Constraint 2 Execution](./Stage%202/screenshots/constraint2.png)
+
+### Constraint 3 — `chk_quantity_range` on ORDER_ITEMS
+**Description:** כמות בפריט הזמנה חייבת להיות בין 1 ל-10,000.
+**Motivation:** Prevents inserting quantity 0 (logical failure) or unreasonable quantities like 1,000,000 (typing error).
+**Violation Test:** quantity = 0 -> error. quantity = 15000 -> error.
+
+![Constraint 3 Execution](./Stage%202/screenshots/constraint3.png)
+
 
 ## Indexes
 
 **[View Full Index.sql](./Stage%202/Index.sql)**
 
-### Index 1 — `idx_stock_orders_supplier_date` על STOCK_ORDERS(s_id, order_date)
-**מוטיבציה:** שאילתות 2 ו-4 מחברות STOCK_ORDERS ← SUPPLIERS ומסננות לפי תאריך. ללא אינדקס, כל סינון תאריכים גורם ל-Sequential Scan מלא.  
-**תועלת:** אינדקס מורכב מאפשר Index Range Scan — PostgreSQL ישירות יקפוץ לטווח התאריכים המתאים.  
-**ציפיית שיפור:** קיצור משמעותי בשאילתות סינון חודשי/רבעוני. בטבלה עם 50,000 שורות: מ-~120ms ל-~8ms.
+### Index 1 — `idx_stock_orders_supplier_date` on STOCK_ORDERS(s_id, order_date)
+**Motivation:** Queries 2 and 4 join STOCK_ORDERS with SUPPLIERS and filter by date. Without an index, every date filter causes a full Sequential Scan.
+**Benefit:** A composite index allows Index Range Scan — PostgreSQL jumps directly to the relevant date range.
+**Expected Improvement:** Significant reduction in monthly/quarterly filter queries. In a table with 50,000 rows: from ~120ms to ~8ms.
 
-### Index 2 — `idx_variants_product_qty` על PRODUCT_VARIANTS(p_id, quantity_on_hand)
-**מוטיבציה:** שאילתת Low-Stock (Query 3) מחשבת AVG ו-MIN על quantity_on_hand לכל p_id. ללא אינדקס: Seq Scan + Hash Aggregate על כל PRODUCT_VARIANTS.  
-**תועלת:** Covering Index — הערכים p_id ו-quantity_on_hand זמינים ישירות מהאינדקס ללא גישה לטבלה הראשית.  
-**ציפיית שיפור:** בטבלה עם 200,000 ווריאציות: מ-~300ms ל-~25ms.
+![Index 1 Execution](./Stage%202/screenshots/index1.png)
 
-### Index 3 — `idx_order_items_variant_order` על ORDER_ITEMS(v_id, order_id)
-**מוטיבציה:** ORDER_ITEMS היא הטבלה הגדולה ביותר. שאילתות 5 ו-7 מחברות אותה עם PRODUCT_VARIANTS (v_id) ועם STOCK_ORDERS (order_id). ללא אינדקס: Nested Loop עם Seq Scan כפול.  
-**תועלת:** מאפשר Hash Join / Merge Join יעיל בשני כיוונים של JOIN.  
-**ציפיית שיפור:** בטבלה עם 500,000 שורות: מ-~800ms ל-~60ms.
+
+### Index 2 — `idx_variants_product_qty` on PRODUCT_VARIANTS(p_id, quantity_on_hand)
+**Motivation:** The Low-Stock query (Query 3) calculates AVG and MIN on quantity_on_hand per p_id. Without an index: Seq Scan + Hash Aggregate on all PRODUCT_VARIANTS.
+**Benefit:** Covering Index — p_id and quantity_on_hand values are available directly from the index without accessing the main table.
+**Expected Improvement:** In a table with 200,000 variants: from ~300ms to ~25ms.
+
+![Index 2 Execution](./Stage%202/screenshots/index2.png)
+
+
+### Index 3 — `idx_order_items_variant_order` on ORDER_ITEMS(v_id, order_id)
+**Motivation:** ORDER_ITEMS is the largest table. Queries 5 and 7 join it with PRODUCT_VARIANTS (v_id) and STOCK_ORDERS (order_id). Without an index: Nested Loop with double Seq Scan.
+**Benefit:** Enables efficient Hash Join / Merge Join in both JOIN directions.
+**Expected Improvement:** In a table with 500,000 rows: from ~800ms to ~60ms.
+
+![Index 3 Execution](./Stage%202/screenshots/index3.png)
 
