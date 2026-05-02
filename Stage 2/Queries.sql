@@ -1,20 +1,4 @@
 -- ============================================================
--- ClothoHub - Queries.sql
--- Stage 2 | Inventory & Procurement Management System
--- ============================================================
--- מערכת: ClothoHub - מערכת רכש וניהול מלאי לרשת אופנה
--- תיאור: 8 שאילתות SELECT (4 בשתי צורות) + 3 DELETE + 3 UPDATE
--- ============================================================
-
-
--- ============================================================
--- SELECT QUERIES (8 total)
--- Queries 1-4: Written in TWO FORMS each (for efficiency comparison)
--- Queries 5-8: Single form
--- ============================================================
-
-
--- ============================================================
 -- QUERY 1 (Form A - using JOIN)
 -- Description: חישוב ערך המלאי הכולל לפי מחסן, כולל פירוט של מנהל המחסן,
 --              מספר סוגי הווריאציות ושווי הסחורה המחושב.
@@ -26,8 +10,8 @@ SELECT
     w.manager_name,
     w.w_location,
     w.w_phone,
-    COUNT(DISTINCT pv.v_id)                              AS variant_count,
-    SUM(pv.quantity_on_hand * p.p_price)                 AS total_stock_value
+    COUNT(DISTINCT pv.v_id)                           AS variant_count,
+    SUM(pv.quantity_on_hand * p.p_price)              AS total_stock_value
 FROM WAREHOUSES w
 JOIN PRODUCT_VARIANTS pv ON w.w_id = pv.w_id
 JOIN PRODUCTS p           ON pv.p_id = p.p_id
