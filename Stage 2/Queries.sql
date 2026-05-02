@@ -107,7 +107,7 @@ ORDER BY total_value DESC;
 
 -- ============================================================
 -- QUERY 3 (Form A - using GROUP BY + HAVING with JOIN)
--- Description: מוצרים שהכמות הממוצעת שלהם בכל הווריאציות ירדה מתחת ל-50 יחידות,
+-- Description: מוצרים שהכמות הממוצעת שלהם בכל הווריאציות ירדה מתחת ל-60 יחידות,
 --              מפורט לפי מותג וקטגוריה, כולל חישוב לתאריכים: מתי עודכן לאחרונה.
 -- מסך GUI: "Executive Dashboard" - חלק "Low Stock Items" + "Inventory Live" - אזהרות מלאי
 -- המטרה: להתריע על מוצרים הדורשים הזמנה דחופה ("Low Stock Alert").
@@ -128,7 +128,7 @@ FROM PRODUCTS p
 JOIN PRODUCT_VARIANTS pv ON p.p_id = pv.p_id
 JOIN CATEGORY c          ON p.c_id = c.c_id
 GROUP BY p.p_id, p.p_name, p.p_brand, c.c_name
-HAVING AVG(pv.quantity_on_hand) < 50
+HAVING AVG(pv.quantity_on_hand) < 60
 ORDER BY avg_qty ASC;
 
 
@@ -161,7 +161,7 @@ FROM (
     FROM PRODUCTS p2
     JOIN PRODUCT_VARIANTS pv2 ON p2.p_id = pv2.p_id
     GROUP BY p2.p_id, p2.p_name, p2.p_brand, p2.c_id
-    HAVING AVG(pv2.quantity_on_hand) < 50
+    HAVING AVG(pv2.quantity_on_hand) < 60
 ) sub
 JOIN CATEGORY c ON sub.c_id = c.c_id
 ORDER BY sub.avg_qty ASC;
@@ -280,7 +280,7 @@ SELECT
 FROM SUPPLIERS s
 LEFT JOIN STOCK_ORDERS so ON s.s_id = so.s_id
 GROUP BY s.s_id, s.s_name, s.s_email, s.s_phone, s.s_address
-HAVING MAX(so.order_date) < CURRENT_DATE - INTERVAL '1 year'
+HAVING MAX(so.order_date) < CURRENT_DATE - INTERVAL '60 days'
     OR MAX(so.order_date) IS NULL
 ORDER BY last_order_date ASC NULLS FIRST;
 
@@ -342,7 +342,7 @@ FROM WAREHOUSES w
 JOIN PRODUCT_VARIANTS pv ON w.w_id = pv.w_id
 JOIN PRODUCTS p          ON pv.p_id = p.p_id
 WHERE pv.body_category IN ('Kids', 'Infants')
-  AND pv.last_date < CURRENT_DATE - INTERVAL '6 months'
+  AND pv.last_date < CURRENT_DATE - INTERVAL '1 year'
 ORDER BY days_not_updated DESC, w.w_id;
 
 
