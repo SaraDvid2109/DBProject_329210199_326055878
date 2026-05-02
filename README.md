@@ -582,15 +582,15 @@ WHERE discount_percent > 30
 
 **Before:**
 
-![DELETE 1 Before](./Stage%202/screenshots/delete1_before.png)
+<img width="1600" height="1044" alt="WhatsApp Image 2026-04-26 at 14 55 01 (1)" src="https://github.com/user-attachments/assets/e5029673-d347-44c8-9646-f7aa087b75f6" />
 
 **Confirmation:**
 
-![DELETE 1 Confirmation](./Stage%202/screenshots/delete1_confirmation.png)
+<img width="1600" height="939" alt="WhatsApp Image 2026-04-26 at 14 55 01 (3)" src="https://github.com/user-attachments/assets/7012b6b9-6015-4b3d-aad2-197f2ad7a8e9" />
 
 **After:**
 
-![DELETE 1 After](./Stage%202/screenshots/delete1_after.png)
+<img width="1600" height="865" alt="WhatsApp Image 2026-04-26 at 14 55 01 (2)" src="https://github.com/user-attachments/assets/0ce23b95-cef9-44c3-bdb1-76dd282ba604" />
 
 
 ### DELETE 2 — ניקוי ווריאציות מלאי ריק ללא היסטוריית הזמנות
@@ -608,15 +608,15 @@ WHERE quantity_on_hand = 0
 
 **Before:**
 
-![DELETE 2 Before](./Stage%202/screenshots/delete2_before.png)
+<img width="1600" height="784" alt="WhatsApp Image 2026-04-26 at 14 55 01 (4)" src="https://github.com/user-attachments/assets/375c8185-0913-4e47-8b6c-265de27d3dce" />
 
 **Confirmation:**
 
-![DELETE 2 Confirmation](./Stage%202/screenshots/delete2_confirmation.png)
+<img width="1600" height="848" alt="WhatsApp Image 2026-04-26 at 14 55 02 (1)" src="https://github.com/user-attachments/assets/b5471833-398b-4a06-ba73-570e7ea2a1a4" />
 
 **After:**
 
-![DELETE 2 After](./Stage%202/screenshots/delete2_after.png)
+<img width="1600" height="917" alt="WhatsApp Image 2026-04-26 at 14 55 02" src="https://github.com/user-attachments/assets/9a0a8a1f-9187-4d6d-a43d-be314ee993e2" />
 
 
 ### DELETE 3 — מחיקת ספקים לא פעילים
@@ -639,15 +639,15 @@ WHERE s_id NOT IN (
 
 **Before:**
 
-![DELETE 3 Before](./Stage%202/screenshots/delete3_before.png)
+<img width="1600" height="1072" alt="WhatsApp Image 2026-04-26 at 14 55 00" src="https://github.com/user-attachments/assets/06bba8dd-aa1a-4ac7-b7ae-79f62c38e774" />
 
 **Confirmation:**
 
-![DELETE 3 Confirmation](./Stage%202/screenshots/delete3_confirmation.png)
+<img width="1600" height="819" alt="WhatsApp Image 2026-04-26 at 14 55 00 (1)" src="https://github.com/user-attachments/assets/5a532495-5db1-418e-9f4d-d3afba6d610a" />
 
 **After:**
 
-![DELETE 3 After](./Stage%202/screenshots/delete3_after.png)
+<img width="1600" height="810" alt="WhatsApp Image 2026-04-26 at 14 55 01" src="https://github.com/user-attachments/assets/7fd5882b-8fb1-4bd5-a1bd-410965228882" />
 
 
 ## UPDATE Queries
@@ -668,7 +668,7 @@ WHERE order_status = 'Shipped'
 
 **Confirmation:**
 
-![UPDATE 1 Confirmation](./Stage%202/screenshots/update1_confirmation.png)
+<img width="1600" height="812" alt="WhatsApp Image 2026-04-26 at 14 56 02 (2)" src="https://github.com/user-attachments/assets/7364c3c3-865f-4bd4-ad0c-dc43c80e654f" />
 
 **After:**
 
@@ -698,7 +698,7 @@ WHERE p_brand = 'H&M'
 
 **Confirmation:**
 
-![UPDATE 2 Confirmation](./Stage%202/screenshots/update2_confirmation.png)
+<img width="1600" height="817" alt="WhatsApp Image 2026-04-26 at 14 56 02 (1)" src="https://github.com/user-attachments/assets/59317cfc-161e-41c0-8e78-3942ce85b980" />
 
 **After:**
 
@@ -728,7 +728,7 @@ WHERE w_id IN (
 
 **Confirmation:**
 
-![UPDATE 3 Confirmation](./Stage%202/screenshots/update3_confirmation.png)
+<img width="1600" height="823" alt="WhatsApp Image 2026-04-26 at 14 56 02" src="https://github.com/user-attachments/assets/f398d48c-f85e-4270-98d9-90b2cb612a9a" />
 
 **After:**
 
