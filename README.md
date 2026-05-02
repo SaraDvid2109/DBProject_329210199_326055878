@@ -262,9 +262,7 @@ Ensuring data safety is a core part of the system's maintenance.
 An efficiency comparison is provided for each pair.
 
 ### Query 1 — ערך מלאי כולל לפי מחסן (Warehouse Stock Value)
-
 **Description:** מחשבת את ערך המלאי הכולל בכל מחסן, מספר ווריאציות המוצרים המאוחסנות, ופרטי המנהל. מאפשרת לניהול לדעת אילו מחסנים מחזיקים סחורה בעלת ערך גבוה.
-
 **GUI Module:** "Warehouse Dashboard" screen — inventory value summary table per warehouse.
 
 **Form A — Direct JOIN:**
@@ -280,7 +278,7 @@ GROUP BY w.w_id, w.manager_name, w.w_location
 ORDER BY total_stock_value DESC;
 ```
 
-![Query 1 Execution](./Stage%202/screenshots/query1.png)
+<img width="1600" height="818" alt="WhatsApp Image 2026-04-26 at 14 07 30 (3)" src="https://github.com/user-attachments/assets/c3a94b05-a291-4aa7-9151-6920e8630863" />
 
 **Form B — Correlated Subquery:**
 ```sql
@@ -296,7 +294,7 @@ FROM WAREHOUSES w
 ORDER BY total_stock_value DESC;
 ```
 
-![Query 1 Form B Execution](./Stage%202/screenshots/query1_form_b.png)
+<img width="1600" height="916" alt="WhatsApp Image 2026-04-26 at 14 07 30 (2)" src="https://github.com/user-attachments/assets/2fe53287-bc20-4c89-9e3f-9f0b95dc1bf2" />
 
 **Efficiency Comparison:**
 | | Form A (JOIN) | Form B (Correlated Subquery) |
@@ -307,9 +305,7 @@ ORDER BY total_stock_value DESC;
 
 
 ### Query 2 — ספקים פעילים רבעון נוכחי (Active Suppliers This Quarter)
-
 **Description:** מציאת ספקים שביצעו לפחות הזמנה אחת ברבעון הנוכחי, כולל ספירת הזמנות, סכום כולל, ותאריך ההזמנה הראשונה.
-
 **GUI Module:** "Supplier Management" screen — "Active This Quarter" panel for negotiation management.
 
 **Form A — JOIN + HAVING:**
@@ -327,7 +323,7 @@ HAVING COUNT(so.order_id) >= 1
 ORDER BY total_value DESC;
 ```
 
-![Query 2 Execution](./Stage%202/screenshots/query2.png)
+<img width="1600" height="827" alt="WhatsApp Image 2026-04-26 at 14 07 30 (1)" src="https://github.com/user-attachments/assets/aa4f669e-8834-46ba-9722-3d633e42803b" />
 
 **Form B — IN with Subquery:**
 ```sql
@@ -342,7 +338,7 @@ WHERE s.s_id IN (
 GROUP BY s.s_id, s.s_name, s.s_email;
 ```
 
-![Query 2 Form B Execution](./Stage%202/screenshots/query2_form_b.png)
+<img width="1600" height="818" alt="WhatsApp Image 2026-04-26 at 14 07 30" src="https://github.com/user-attachments/assets/c636b4c7-a698-4b76-984d-9897f99eb806" />
 
 **Efficiency Comparison:**
 | | Form A (JOIN) | Form B (IN + Subquery) |
@@ -353,9 +349,7 @@ GROUP BY s.s_id, s.s_name, s.s_email;
 
 
 ### Query 3 — התראת Low Stock לפי מוצר (Low Stock Alert)
-
 **Description:** מוצרים שהכמות הממוצעת בכל ווריאציותיהם נמוכה מ-50, מפורטים לפי קטגוריה ומותג, עם תאריך עדכון אחרון מפוצל לפי יום/חודש/שנה.
-
 **GUI Module:** "Inventory Alerts" screen — list of products requiring urgent replenishment.
 
 **Form A — Direct GROUP BY + HAVING:**
@@ -375,7 +369,7 @@ HAVING AVG(pv.quantity_on_hand) < 50
 ORDER BY avg_qty ASC;
 ```
 
-![Query 3 Execution](./Stage%202/screenshots/query3.png)
+<img width="1600" height="816" alt="WhatsApp Image 2026-04-26 at 14 07 32" src="https://github.com/user-attachments/assets/b52b7a6f-e338-4a4f-8af1-b595effec524" />
 
 **Form B — Derived Table (subquery in FROM):**
 ```sql
@@ -391,7 +385,7 @@ FROM (
 JOIN CATEGORY c ON sub.c_id = c.c_id;
 ```
 
-![Query 3 Form B Execution](./Stage%202/screenshots/query3_form_b.png)
+<img width="1600" height="815" alt="WhatsApp Image 2026-04-26 at 14 07 31 (2)" src="https://github.com/user-attachments/assets/ee23f6e9-3de9-4585-9b02-affe599f1ea3" />
 
 **Efficiency Comparison:**
 | | Form A (Direct GROUP BY) | Form B (Derived Table) |
@@ -402,9 +396,7 @@ JOIN CATEGORY c ON sub.c_id = c.c_id;
 
 
 ### Query 4 — דוח חודשי לפי ספק (Monthly BI Report)
-
 **Description:** ניתוח הזמנות שנשלחו/נמסרו לפי חודש ושנה וספק: ספירת הזמנות, הכנסה, ממוצע ימי אספקה, וסה"כ פריטים. משמש לדוח BI לניהול בכיר.
-
 **GUI Module:** "Executive Dashboard" screen — monthly purchasing trend chart.
 
 **Form A — Direct GROUP BY:**
@@ -423,7 +415,7 @@ GROUP BY EXTRACT(YEAR FROM so.order_date), EXTRACT(MONTH FROM so.order_date), s.
 ORDER BY order_year DESC, order_month DESC, monthly_revenue DESC;
 ```
 
-![Query 4 Execution](./Stage%202/screenshots/query4.png)
+<img width="1600" height="827" alt="WhatsApp Image 2026-04-26 at 14 07 31 (1)" src="https://github.com/user-attachments/assets/22e6c110-f186-44dc-ba4a-15ca1ab1a548" />
 
 **Form B — CTE (WITH clause):**
 ```sql
@@ -440,7 +432,7 @@ FROM monthly_orders mo
 JOIN SUPPLIERS s ON mo.s_id = s.s_id;
 ```
 
-![Query 4 Form B Execution](./Stage%202/screenshots/query4_form_b.png)
+<img width="1600" height="812" alt="WhatsApp Image 2026-04-26 at 14 07 31" src="https://github.com/user-attachments/assets/3c199fbe-8303-46fb-b35e-62868face8bd" />
 
 **Efficiency Comparison:**
 | | Form A (GROUP BY) | Form B (CTE) |
@@ -458,7 +450,7 @@ JOIN SUPPLIERS s ON mo.s_id = s.s_id;
 
 **[View Full Query](./Stage%202/Queries.sql)**
 
-![Query 5 Execution](./Stage%202/screenshots/query5.png)
+<img width="1600" height="903" alt="WhatsApp Image 2026-04-26 at 14 07 31 (5)" src="https://github.com/user-attachments/assets/198ee75b-4928-40e2-aa4d-f4fb142b9c05" />
 
 
 ### Query 6 — ספקים רדומים (Dormant Suppliers)
@@ -467,7 +459,7 @@ JOIN SUPPLIERS s ON mo.s_id = s.s_id;
 
 **[View Full Query](./Stage%202/Queries.sql)**
 
-![Query 6 Execution](./Stage%202/screenshots/query6.png)
+<img width="1600" height="812" alt="WhatsApp Image 2026-04-26 at 14 07 31 (6)" src="https://github.com/user-attachments/assets/637c0926-52c0-4276-b4f1-e92904055c62" />
 
 
 ### Query 7 — TOP 5 ווריאציות פופולריות (Best Sellers)
@@ -476,7 +468,7 @@ JOIN SUPPLIERS s ON mo.s_id = s.s_id;
 
 **[View Full Query](./Stage%202/Queries.sql)**
 
-![Query 7 Execution](./Stage%202/screenshots/query7.png)
+<img width="1600" height="822" alt="WhatsApp Image 2026-04-26 at 14 07 31 (4)" src="https://github.com/user-attachments/assets/c07c13b1-09ed-4669-847a-cbb05e04dbff" />
 
 
 ### Query 8 — מלאי ילדים ישן (Stale Kids Inventory Alert)
@@ -485,7 +477,7 @@ JOIN SUPPLIERS s ON mo.s_id = s.s_id;
 
 **[View Full Query](./Stage%202/Queries.sql)**
 
-![Query 8 Execution](./Stage%202/screenshots/query8.png)
+<img width="1600" height="824" alt="WhatsApp Image 2026-04-26 at 14 07 31 (3)" src="https://github.com/user-attachments/assets/3882a559-5249-4222-8c81-c6fb9fa6e0a7" />
 
 
 ## DELETE Queries
