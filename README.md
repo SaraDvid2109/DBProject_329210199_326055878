@@ -792,9 +792,53 @@ WHERE w_id IN (
 ### Index 1 — `idx_stock_orders_supplier_date` on STOCK_ORDERS(s_id, order_date)
 **Motivation:** Queries 2 and 4 join STOCK_ORDERS with SUPPLIERS and filter by date. Without an index, every date filter causes a full Sequential Scan.
 **Benefit:** A composite index allows Index Range Scan — PostgreSQL jumps directly to the relevant date range.
-**Expected Improvement:** Significant reduction in monthly/quarterly filter queries. In a table with 50,000 rows: from ~120ms to ~8ms.
+**Expected Improvement:** In a table with 50,000 rows: from ~120ms to ~8ms.
 
-![Index 1 Execution](./Stage%202/screenshots/index1.png)
+**Before (EXPLAIN ANALYZE without index):**
+```sql
+EXPLAIN ANALYZE
+SELECT
+    s.s_id,
+    s.s_name,
+    COUNT(so.order_id)       AS orders_count,
+    SUM(so.total_amount)     AS total_value,
+    EXTRACT(YEAR  FROM MIN(so.order_date)) AS first_order_year,
+    EXTRACT(MONTH FROM MIN(so.order_date)) AS first_order_month
+FROM STOCK_ORDERS so
+JOIN SUPPLIERS s ON so.s_id = s.s_id
+WHERE so.order_date >= DATE_TRUNC('quarter', CURRENT_DATE)
+GROUP BY s.s_id, s.s_name
+ORDER BY total_value DESC;
+```
+
+![Index 1 Before](./Stage%202/screenshots/index1_before.png)
+
+**Index Creation:**
+```sql
+CREATE INDEX idx_stock_orders_supplier_date
+ON STOCK_ORDERS(s_id, order_date);
+```
+
+![Index 1 Creation](./Stage%202/screenshots/index1_creation.png)
+
+**After (EXPLAIN ANALYZE with index):**
+```sql
+EXPLAIN ANALYZE
+SELECT
+    s.s_id,
+    s.s_name,
+    COUNT(so.order_id)       AS orders_count,
+    SUM(so.total_amount)     AS total_value,
+    EXTRACT(YEAR  FROM MIN(so.order_date)) AS first_order_year,
+    EXTRACT(MONTH FROM MIN(so.order_date)) AS first_order_month
+FROM STOCK_ORDERS so
+JOIN SUPPLIERS s ON so.s_id = s.s_id
+WHERE so.order_date >= DATE_TRUNC('quarter', CURRENT_DATE)
+GROUP BY s.s_id, s.s_name
+ORDER BY total_value DESC;
+```
+
+![Index 1 After](./Stage%202/screenshots/index1_after.png)
 
 
 ### Index 2 — `idx_variants_product_qty` on PRODUCT_VARIANTS(p_id, quantity_on_hand)
@@ -802,7 +846,51 @@ WHERE w_id IN (
 **Benefit:** Covering Index — p_id and quantity_on_hand values are available directly from the index without accessing the main table.
 **Expected Improvement:** In a table with 200,000 variants: from ~300ms to ~25ms.
 
-![Index 2 Execution](./Stage%202/screenshots/index2.png)
+**Before (EXPLAIN ANALYZE without index):**
+```sql
+EXPLAIN ANALYZE
+SELECT
+    p.p_id,
+    p.p_name,
+    p.p_brand,
+    ROUND(AVG(pv.quantity_on_hand), 2) AS avg_qty,
+    MIN(pv.quantity_on_hand)           AS min_qty,
+    COUNT(pv.v_id)                     AS variant_count
+FROM PRODUCTS p
+JOIN PRODUCT_VARIANTS pv ON p.p_id = pv.p_id
+GROUP BY p.p_id, p.p_name, p.p_brand
+HAVING AVG(pv.quantity_on_hand) < 50
+ORDER BY avg_qty;
+```
+
+![Index 2 Before](./Stage%202/screenshots/index2_before.png)
+
+**Index Creation:**
+```sql
+CREATE INDEX idx_variants_product_qty
+ON PRODUCT_VARIANTS(p_id, quantity_on_hand);
+```
+
+![Index 2 Creation](./Stage%202/screenshots/index2_creation.png)
+
+**After (EXPLAIN ANALYZE with index):**
+```sql
+EXPLAIN ANALYZE
+SELECT
+    p.p_id,
+    p.p_name,
+    p.p_brand,
+    ROUND(AVG(pv.quantity_on_hand), 2) AS avg_qty,
+    MIN(pv.quantity_on_hand)           AS min_qty,
+    COUNT(pv.v_id)                     AS variant_count
+FROM PRODUCTS p
+JOIN PRODUCT_VARIANTS pv ON p.p_id = pv.p_id
+GROUP BY p.p_id, p.p_name, p.p_brand
+HAVING AVG(pv.quantity_on_hand) < 50
+ORDER BY avg_qty;
+```
+
+![Index 2 After](./Stage%202/screenshots/index2_after.png)
 
 
 ### Index 3 — `idx_order_items_variant_order` on ORDER_ITEMS(v_id, order_id)
@@ -810,5 +898,57 @@ WHERE w_id IN (
 **Benefit:** Enables efficient Hash Join / Merge Join in both JOIN directions.
 **Expected Improvement:** In a table with 500,000 rows: from ~800ms to ~60ms.
 
-![Index 3 Execution](./Stage%202/screenshots/index3.png)
+**Before (EXPLAIN ANALYZE without index):**
+```sql
+EXPLAIN ANALYZE
+SELECT
+    pv.v_id,
+    p.p_name,
+    p.p_brand,
+    pv.v_color,
+    pv.v_size,
+    COUNT(oi.item_id)     AS times_ordered,
+    SUM(oi.quantity)      AS total_units,
+    SUM(oi.line_total)    AS total_revenue
+FROM PRODUCT_VARIANTS pv
+JOIN ORDER_ITEMS oi  ON pv.v_id = oi.v_id
+JOIN STOCK_ORDERS so ON oi.order_id = so.order_id
+JOIN PRODUCTS p      ON pv.p_id = p.p_id
+GROUP BY pv.v_id, p.p_name, p.p_brand, pv.v_color, pv.v_size
+ORDER BY total_units DESC
+LIMIT 5;
+```
+
+![Index 3 Before](./Stage%202/screenshots/index3_before.png)
+
+**Index Creation:**
+```sql
+CREATE INDEX idx_order_items_variant_order
+ON ORDER_ITEMS(v_id, order_id);
+```
+
+![Index 3 Creation](./Stage%202/screenshots/index3_creation.png)
+
+**After (EXPLAIN ANALYZE with index):**
+```sql
+EXPLAIN ANALYZE
+SELECT
+    pv.v_id,
+    p.p_name,
+    p.p_brand,
+    pv.v_color,
+    pv.v_size,
+    COUNT(oi.item_id)     AS times_ordered,
+    SUM(oi.quantity)      AS total_units,
+    SUM(oi.line_total)    AS total_revenue
+FROM PRODUCT_VARIANTS pv
+JOIN ORDER_ITEMS oi  ON pv.v_id = oi.v_id
+JOIN STOCK_ORDERS so ON oi.order_id = so.order_id
+JOIN PRODUCTS p      ON pv.p_id = p.p_id
+GROUP BY pv.v_id, p.p_name, p.p_brand, pv.v_color, pv.v_size
+ORDER BY total_units DESC
+LIMIT 5;
+```
+
+![Index 3 After](./Stage%202/screenshots/index3_after.png)
 
