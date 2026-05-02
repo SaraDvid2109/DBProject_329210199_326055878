@@ -787,8 +787,6 @@ WHERE w_id IN (
 
 ## Indexes
 
-**[View Full Index.sql](./Stage%202/Index.sql)**
-
 ### Index 1 — `idx_stock_orders_supplier_date` on STOCK_ORDERS(s_id, order_date)
 **Motivation:** Queries 2 and 4 join STOCK_ORDERS with SUPPLIERS and filter by date. Without an index, every date filter causes a full Sequential Scan.
 **Benefit:** A composite index allows Index Range Scan — PostgreSQL jumps directly to the relevant date range.
@@ -819,7 +817,7 @@ CREATE INDEX idx_stock_orders_supplier_date
 ON STOCK_ORDERS(s_id, order_date);
 ```
 
-![Index 1 Creation](./Stage%202/screenshots/index1_creation.png)
+<img width="1176" height="579" alt="WhatsApp Image 2026-05-02 at 23 01 19" src="https://github.com/user-attachments/assets/c6d9988b-89f7-4a70-810c-cac906e86f49" />
 
 **After (EXPLAIN ANALYZE with index):**
 ```sql
@@ -871,7 +869,7 @@ CREATE INDEX idx_variants_product_qty
 ON PRODUCT_VARIANTS(p_id, quantity_on_hand);
 ```
 
-![Index 2 Creation](./Stage%202/screenshots/index2_creation.png)
+<img width="1026" height="614" alt="WhatsApp Image 2026-05-02 at 23 01 19 (2)" src="https://github.com/user-attachments/assets/18e8a7f1-e5a3-4cd3-b870-1b8d6b427cf4" />
 
 **After (EXPLAIN ANALYZE with index):**
 ```sql
@@ -927,7 +925,7 @@ CREATE INDEX idx_order_items_variant_order
 ON ORDER_ITEMS(v_id, order_id);
 ```
 
-![Index 3 Creation](./Stage%202/screenshots/index3_creation.png)
+<img width="1056" height="576" alt="WhatsApp Image 2026-05-02 at 23 01 19 (1)" src="https://github.com/user-attachments/assets/c9e6d758-36e3-42a3-b5b0-bede62c9a8d7" />
 
 **After (EXPLAIN ANALYZE with index):**
 ```sql
