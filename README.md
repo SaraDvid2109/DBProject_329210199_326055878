@@ -808,7 +808,7 @@ WHERE w_id IN (
 
 **[View Full RollbackCommit.sql](./Stage%202/RollbackCommit.sql)**
 
-### Demo A — ROLLBACK
+### ROLLBACK
 
 **Step 1 — Before price change (SELECT H&M prices):**
 ```sql
@@ -818,7 +818,7 @@ WHERE p_brand = 'H&M'
 ORDER BY p_id;
 ```
 
-![Rollback Step 1](./Stage%202/screenshots/rollback_step1.png)
+<img width="1600" height="819" alt="WhatsApp Image 2026-05-03 at 00 02 59" src="https://github.com/user-attachments/assets/b1876297-a319-4734-8298-19aebb0c50aa" />
 
 **Step 2 — Raising prices by 15% (UPDATE within transaction):**
 ```sql
@@ -829,7 +829,7 @@ SET p_price = ROUND(p_price * 1.15, 2)
 WHERE p_brand = 'H&M';
 ```
 
-![Rollback Step 2](./Stage%202/screenshots/rollback_step2.png)
+<img width="1314" height="1225" alt="WhatsApp Image 2026-05-03 at 00 34 45" src="https://github.com/user-attachments/assets/6b952cc9-d0e9-4cfd-a0d0-8ecf40a65c3d" />
 
 **Step 3 — Display table after the change (prices increased, not yet committed):**
 ```sql
@@ -839,14 +839,14 @@ WHERE p_brand = 'H&M'
 ORDER BY p_id;
 ```
 
-![Rollback Step 3](./Stage%202/screenshots/rollback_step3.png)
+<img width="1289" height="1230" alt="WhatsApp Image 2026-05-03 at 00 34 45 (1)" src="https://github.com/user-attachments/assets/08a55611-2a47-48a1-9e76-6635cde439ae" />
 
 **Step 4 — Running ROLLBACK to cancel the changes:**
 ```sql
 ROLLBACK;
 ```
 
-![Rollback Step 4](./Stage%202/screenshots/rollback_step4.png)
+<img width="1315" height="1224" alt="WhatsApp Image 2026-05-03 at 00 34 46" src="https://github.com/user-attachments/assets/85cac715-024c-498c-b7a6-954837889c34" />
 
 **Step 5 — Display table after ROLLBACK (original prices restored):**
 ```sql
@@ -856,10 +856,10 @@ WHERE p_brand = 'H&M'
 ORDER BY p_id;
 ```
 
-![Rollback Step 5](./Stage%202/screenshots/rollback_step5.png)
+<img width="1412" height="1237" alt="WhatsApp Image 2026-05-03 at 00 34 46 (1)" src="https://github.com/user-attachments/assets/9b23c58b-a958-4d42-a877-78ce37981364" />
 
 
-### Demo B — COMMIT
+### COMMIT
 
 **Step 1 — Before status change (SELECT Shipped orders past delivery date):**
 ```sql
@@ -870,7 +870,7 @@ WHERE order_status = 'Shipped'
 ORDER BY expected_delivery;
 ```
 
-![Commit Step 1](./Stage%202/screenshots/commit_step1.png)
+<img width="1435" height="1216" alt="WhatsApp Image 2026-05-03 at 00 52 56" src="https://github.com/user-attachments/assets/b3ed9803-337f-49ea-879e-f3e4fa9282d6" />
 
 **Step 2 — Updating status from Shipped to Delivered:**
 ```sql
@@ -882,7 +882,7 @@ WHERE order_status = 'Shipped'
   AND expected_delivery < CURRENT_DATE;
 ```
 
-![Commit Step 2](./Stage%202/screenshots/commit_step2.png)
+<img width="1482" height="1218" alt="WhatsApp Image 2026-05-03 at 00 52 56 (1)" src="https://github.com/user-attachments/assets/184de525-a7c0-466f-ade2-0d607b954401" />
 
 **Step 3 — Display data before COMMIT (380 rows — orders now shown as Delivered):**
 ```sql
@@ -893,14 +893,14 @@ WHERE order_status = 'Delivered'
 ORDER BY expected_delivery;
 ```
 
-![Commit Step 3](./Stage%202/screenshots/commit_step3.png)
+<img width="1600" height="1183" alt="WhatsApp Image 2026-05-03 at 00 52 57" src="https://github.com/user-attachments/assets/c09d6f82-b972-476b-a207-0f296264b53a" />
 
 **Step 4 — Running COMMIT to finalize the changes:**
 ```sql
 COMMIT;
 ```
 
-![Commit Step 4](./Stage%202/screenshots/commit_step4.png)
+<img width="1600" height="1183" alt="WhatsApp Image 2026-05-03 at 00 52 57" src="https://github.com/user-attachments/assets/aa037eeb-c80f-41ca-b9fb-022a290a7fbd" />
 
 **Step 5 — Display data after COMMIT (385 rows — changes are permanent):**
 ```sql
@@ -911,12 +911,10 @@ WHERE order_status = 'Delivered'
 ORDER BY expected_delivery;
 ```
 
-![Commit Step 5](./Stage%202/screenshots/commit_step5.png)
+<img width="1600" height="1053" alt="WhatsApp Image 2026-05-03 at 00 52 57 (2)" src="https://github.com/user-attachments/assets/75d7adc7-cd20-412e-a6b8-9c92b6116be1" />
 
 
 ## Constraints
-
-**[View Full Constraints.sql](./Stage%202/Constraints.sql)**
 
 ### Constraint 1 — `chk_luxury_min_price` on PRODUCTS
 **Description:** כל מוצר שהוא ממותג Prada או Gucci חייב לעלות לפחות 100 שקל.
@@ -933,7 +931,7 @@ CHECK (
 );
 ```
 
-![Constraint 1 Creation](./Stage%202/screenshots/constraint1_creation.png)
+<img width="1269" height="1222" alt="WhatsApp Image 2026-05-03 at 00 02 57" src="https://github.com/user-attachments/assets/6b64ed86-a184-4218-9229-1aebc02233c3" />
 
 **Violation Test:**
 ```sql
@@ -942,7 +940,7 @@ VALUES (99999, 'Classic Leather Wallet', 'Gucci', 50.00);
 -- ERROR: new row for relation "products" violates check constraint "chk_luxury_min_price"
 ```
 
-![Constraint 1 Violation](./Stage%202/screenshots/constraint1_violation.png)
+<img width="1600" height="1186" alt="WhatsApp Image 2026-05-03 at 00 02 58" src="https://github.com/user-attachments/assets/1257493a-f3e8-4573-abf9-ec41c17fa9e0" />
 
 
 ### Constraint 2 — `chk_max_delivery_gap` on STOCK_ORDERS
@@ -956,7 +954,7 @@ ADD CONSTRAINT chk_max_delivery_gap
 CHECK (expected_delivery <= order_date + INTERVAL '365 days');
 ```
 
-![Constraint 2 Creation](./Stage%202/screenshots/constraint2_creation.png)
+<img width="1345" height="1223" alt="WhatsApp Image 2026-05-03 at 00 02 57 (1)" src="https://github.com/user-attachments/assets/30c253b8-63b5-4fe1-b7fa-f9c0cc3ce134" />
 
 **Violation Test:**
 ```sql
@@ -965,7 +963,7 @@ VALUES (88888, 1, CURRENT_DATE, CURRENT_DATE + INTERVAL '5 years', 1500);
 -- ERROR: new row for relation "stock_orders" violates check constraint "chk_max_delivery_gap"
 ```
 
-![Constraint 2 Violation](./Stage%202/screenshots/constraint2_violation.png)
+<img width="1514" height="1222" alt="WhatsApp Image 2026-05-03 at 00 02 58 (1)" src="https://github.com/user-attachments/assets/b0db8cc2-118e-4388-bbb0-1dc26c475c67" />
 
 
 ### Constraint 3 — `chk_quantity_range` on ORDER_ITEMS
@@ -979,7 +977,7 @@ ADD CONSTRAINT chk_quantity_range
 CHECK (quantity BETWEEN 1 AND 10000);
 ```
 
-![Constraint 3 Creation](./Stage%202/screenshots/constraint3_creation.png)
+<img width="1473" height="1234" alt="WhatsApp Image 2026-05-03 at 00 02 57 (2)" src="https://github.com/user-attachments/assets/4fbfba64-cbde-41cc-b9e2-f98d13ebbb81" />
 
 **Violation Test:**
 ```sql
@@ -994,7 +992,7 @@ VALUES (99999, 100, 15000, 0, 1, 1);
 -- ERROR: new row for relation "order_items" violates check constraint "chk_quantity_range"
 ```
 
-![Constraint 3 Violation](./Stage%202/screenshots/constraint3_violation.png)
+<img width="1494" height="1227" alt="WhatsApp Image 2026-05-03 at 00 02 58 (2)" src="https://github.com/user-attachments/assets/f81e75bb-e539-4f5d-971a-23032e4bc3be" />
 
 
 **All Constraints — Verification Query:**
@@ -1012,8 +1010,7 @@ WHERE tc.table_name IN ('products', 'stock_orders', 'order_items')
 ORDER BY tc.table_name, tc.constraint_name;
 ```
 
-![All Constraints](./Stage%202/screenshots/constraints_all.png)
-
+<img width="1600" height="819" alt="WhatsApp Image 2026-05-03 at 00 02 59" src="https://github.com/user-attachments/assets/409ba966-3998-41bd-826a-272e915f42bf" />
 
 
 ## Indexes
@@ -1195,4 +1192,4 @@ WHERE tablename IN ('stock_orders', 'product_variants', 'order_items')
 ORDER BY tablename, indexname;
 ```
 
-![All Indexes](./Stage%202/screenshots/indexes_all.png)
+<img width="1600" height="852" alt="WhatsApp Image 2026-05-02 at 23 01 20 (1)" src="https://github.com/user-attachments/assets/cb36aed3-f97a-4f86-9925-44298ddb12de" />
