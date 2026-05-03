@@ -733,7 +733,7 @@ WHERE order_status = 'Shipped'
 
 **Before:**
 
-![UPDATE 1 Before](./Stage%202/screenshots/update1_before.png)
+<img width="1481" height="1231" alt="WhatsApp Image 2026-05-04 at 00 44 20" src="https://github.com/user-attachments/assets/f62f03b0-199b-4bef-8d45-7da41385bc43" />
 
 **Confirmation:**
 
@@ -741,7 +741,7 @@ WHERE order_status = 'Shipped'
 
 **After:**
 
-![UPDATE 1 After](./Stage%202/screenshots/update1_after.png)
+<img width="1526" height="1036" alt="WhatsApp Image 2026-05-04 at 00 44 20 (1)" src="https://github.com/user-attachments/assets/7a3efe45-8598-4c58-9aa9-dc1a7a94e81f" />
 
 
 ### UPDATE 2 — הפחתת מחיר מוצרי H&M שלא הוזמנו
@@ -763,7 +763,7 @@ WHERE p_brand = 'H&M'
 
 **Before:**
 
-![UPDATE 2 Before](./Stage%202/screenshots/update2_before.png)
+<img width="1478" height="1228" alt="WhatsApp Image 2026-05-04 at 00 44 20 (2)" src="https://github.com/user-attachments/assets/d08022d4-9ebf-4242-be78-8451504405db" />
 
 **Confirmation:**
 
@@ -771,7 +771,7 @@ WHERE p_brand = 'H&M'
 
 **After:**
 
-![UPDATE 2 After](./Stage%202/screenshots/update2_after.png)
+<img width="1584" height="1240" alt="WhatsApp Image 2026-05-04 at 00 44 20 (3)" src="https://github.com/user-attachments/assets/9d325e33-f9b7-413b-97bd-ffc9eb12d8ed" />
 
 
 ### UPDATE 3 — עדכון כותרת מנהלי מחסנים פעילים
@@ -793,7 +793,7 @@ WHERE w_id IN (
 
 **Before:**
 
-![UPDATE 3 Before](./Stage%202/screenshots/update3_before.png)
+<img width="1235" height="1237" alt="WhatsApp Image 2026-05-04 at 00 44 20 (4)" src="https://github.com/user-attachments/assets/1a3920d9-288f-4871-8ce4-fd0994a1c96e" />
 
 **Confirmation:**
 
@@ -801,12 +801,10 @@ WHERE w_id IN (
 
 **After:**
 
-![UPDATE 3 After](./Stage%202/screenshots/update3_after.png)
+<img width="1367" height="1238" alt="WhatsApp Image 2026-05-04 at 00 44 21" src="https://github.com/user-attachments/assets/7930b4cc-4b46-4910-a202-4dbacbbbd03b" />
 
 
 ## Rollback & Commit
-
-**[View Full RollbackCommit.sql](./Stage%202/RollbackCommit.sql)**
 
 ### ROLLBACK
 
