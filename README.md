@@ -267,13 +267,16 @@ An efficiency comparison is provided for each pair.
 **Form A — Direct JOIN:**
 ```sql
 SELECT
-    w.w_id, w.manager_name, w.w_location,
-    COUNT(DISTINCT pv.v_id)             AS variant_count,
-    SUM(pv.quantity_on_hand * p.p_price) AS total_stock_value
+    w.w_id,
+    w.manager_name,
+    w.w_location,
+    w.w_phone,
+    COUNT(DISTINCT pv.v_id)                              AS variant_count,
+    SUM(pv.quantity_on_hand * p.p_price)                 AS total_stock_value
 FROM WAREHOUSES w
 JOIN PRODUCT_VARIANTS pv ON w.w_id = pv.w_id
 JOIN PRODUCTS p           ON pv.p_id = p.p_id
-GROUP BY w.w_id, w.manager_name, w.w_location
+GROUP BY w.w_id, w.manager_name, w.w_location, w.w_phone
 ORDER BY total_stock_value DESC;
 ```
 
@@ -282,13 +285,17 @@ ORDER BY total_stock_value DESC;
 **Form B — Correlated Subquery:**
 ```sql
 SELECT
-    w.w_id, w.manager_name, w.w_location,
-    (SELECT COUNT(DISTINCT pv2.v_id) FROM PRODUCT_VARIANTS pv2
-     WHERE pv2.w_id = w.w_id)                    AS variant_count,
+    w.w_id,
+    w.manager_name,
+    w.w_location,
+    w.w_phone,
+    (SELECT COUNT(DISTINCT pv2.v_id)
+     FROM PRODUCT_VARIANTS pv2
+     WHERE pv2.w_id = w.w_id)                            AS variant_count,
     (SELECT COALESCE(SUM(pv3.quantity_on_hand * p2.p_price), 0)
      FROM PRODUCT_VARIANTS pv3
      JOIN PRODUCTS p2 ON pv3.p_id = p2.p_id
-     WHERE pv3.w_id = w.w_id)                    AS total_stock_value
+     WHERE pv3.w_id = w.w_id)                            AS total_stock_value
 FROM WAREHOUSES w
 ORDER BY total_stock_value DESC;
 ```
@@ -309,15 +316,20 @@ ORDER BY total_stock_value DESC;
 
 **Form A — JOIN + HAVING:**
 ```sql
-SELECT s.s_id, s.s_name, s.s_email,
-    COUNT(so.order_id)  AS orders_this_quarter,
-    SUM(so.total_amount) AS total_value,
-    EXTRACT(YEAR  FROM MIN(so.order_date)) AS first_order_year,
-    EXTRACT(MONTH FROM MIN(so.order_date)) AS first_order_month
+SELECT
+    s.s_id,
+    s.s_name,
+    s.s_email,
+    s.s_phone,
+    COUNT(so.order_id)                                   AS orders_this_quarter,
+    SUM(so.total_amount)                                 AS total_value,
+    EXTRACT(YEAR  FROM MIN(so.order_date))               AS first_order_year,
+    EXTRACT(MONTH FROM MIN(so.order_date))               AS first_order_month,
+    EXTRACT(DAY   FROM MIN(so.order_date))               AS first_order_day
 FROM SUPPLIERS s
 JOIN STOCK_ORDERS so ON s.s_id = so.s_id
 WHERE so.order_date >= DATE_TRUNC('quarter', CURRENT_DATE)
-GROUP BY s.s_id, s.s_name, s.s_email
+GROUP BY s.s_id, s.s_name, s.s_email, s.s_phone
 HAVING COUNT(so.order_id) >= 1
 ORDER BY total_value DESC;
 ```
@@ -326,15 +338,25 @@ ORDER BY total_value DESC;
 
 **Form B — IN with Subquery:**
 ```sql
-SELECT s.s_id, s.s_name, s.s_email, ...
+SELECT
+    s.s_id,
+    s.s_name,
+    s.s_email,
+    s.s_phone,
+    COUNT(so.order_id)                                   AS orders_this_quarter,
+    SUM(so.total_amount)                                 AS total_value,
+    EXTRACT(YEAR  FROM MIN(so.order_date))               AS first_order_year,
+    EXTRACT(MONTH FROM MIN(so.order_date))               AS first_order_month,
+    EXTRACT(DAY   FROM MIN(so.order_date))               AS first_order_day
 FROM SUPPLIERS s
 JOIN STOCK_ORDERS so ON s.s_id = so.s_id
 WHERE s.s_id IN (
-    SELECT DISTINCT s2.s_id FROM SUPPLIERS s2
-    JOIN STOCK_ORDERS so2 ON s2.s_id = so2.s_id
+    SELECT DISTINCT so2.s_id
+    FROM STOCK_ORDERS so2
     WHERE so2.order_date >= DATE_TRUNC('quarter', CURRENT_DATE)
 )
-GROUP BY s.s_id, s.s_name, s.s_email;
+GROUP BY s.s_id, s.s_name, s.s_email, s.s_phone
+ORDER BY total_value DESC;
 ```
 
 <img width="1600" height="818" alt="WhatsApp Image 2026-04-26 at 14 07 30" src="https://github.com/user-attachments/assets/c636b4c7-a698-4b76-984d-9897f99eb806" />
@@ -353,18 +375,23 @@ GROUP BY s.s_id, s.s_name, s.s_email;
 
 **Form A — Direct GROUP BY + HAVING:**
 ```sql
-SELECT p.p_id, p.p_name, p.p_brand, c.c_name AS category,
-    COUNT(pv.v_id)                      AS variant_count,
-    ROUND(AVG(pv.quantity_on_hand), 2)  AS avg_qty,
-    MIN(pv.quantity_on_hand)            AS min_qty,
-    EXTRACT(YEAR  FROM MAX(pv.last_date)) AS last_update_year,
-    EXTRACT(MONTH FROM MAX(pv.last_date)) AS last_update_month,
-    EXTRACT(DAY   FROM MAX(pv.last_date)) AS last_update_day
+SELECT
+    p.p_id,
+    p.p_name,
+    p.p_brand,
+    c.c_name                                             AS category,
+    COUNT(pv.v_id)                                       AS variant_count,
+    ROUND(AVG(pv.quantity_on_hand), 2)                   AS avg_qty,
+    MIN(pv.quantity_on_hand)                             AS min_qty,
+    MAX(pv.last_date)                                    AS last_update_date,
+    EXTRACT(YEAR  FROM MAX(pv.last_date))                AS last_update_year,
+    EXTRACT(MONTH FROM MAX(pv.last_date))                AS last_update_month,
+    EXTRACT(DAY   FROM MAX(pv.last_date))                AS last_update_day
 FROM PRODUCTS p
 JOIN PRODUCT_VARIANTS pv ON p.p_id = pv.p_id
 JOIN CATEGORY c          ON p.c_id = c.c_id
 GROUP BY p.p_id, p.p_name, p.p_brand, c.c_name
-HAVING AVG(pv.quantity_on_hand) < 50
+HAVING AVG(pv.quantity_on_hand) < 60
 ORDER BY avg_qty ASC;
 ```
 
@@ -372,16 +399,35 @@ ORDER BY avg_qty ASC;
 
 **Form B — Derived Table (subquery in FROM):**
 ```sql
-SELECT sub.p_id, sub.p_name, sub.p_brand, c.c_name AS category, ...
+SELECT
+    sub.p_id,
+    sub.p_name,
+    sub.p_brand,
+    c.c_name                                             AS category,
+    sub.variant_count,
+    sub.avg_qty,
+    sub.min_qty,
+    sub.last_update_date,
+    EXTRACT(YEAR  FROM sub.last_update_date)             AS last_update_year,
+    EXTRACT(MONTH FROM sub.last_update_date)             AS last_update_month,
+    EXTRACT(DAY   FROM sub.last_update_date)             AS last_update_day
 FROM (
-    SELECT p2.p_id, p2.p_name, p2.p_brand, p2.c_id,
-        COUNT(pv2.v_id)                     AS variant_count,
-        ROUND(AVG(pv2.quantity_on_hand), 2) AS avg_qty, ...
-    FROM PRODUCTS p2 JOIN PRODUCT_VARIANTS pv2 ON p2.p_id = pv2.p_id
+    SELECT
+        p2.p_id,
+        p2.p_name,
+        p2.p_brand,
+        p2.c_id,
+        COUNT(pv2.v_id)                                  AS variant_count,
+        ROUND(AVG(pv2.quantity_on_hand), 2)              AS avg_qty,
+        MIN(pv2.quantity_on_hand)                        AS min_qty,
+        MAX(pv2.last_date)                               AS last_update_date
+    FROM PRODUCTS p2
+    JOIN PRODUCT_VARIANTS pv2 ON p2.p_id = pv2.p_id
     GROUP BY p2.p_id, p2.p_name, p2.p_brand, p2.c_id
-    HAVING AVG(pv2.quantity_on_hand) < 50
+    HAVING AVG(pv2.quantity_on_hand) < 60
 ) sub
-JOIN CATEGORY c ON sub.c_id = c.c_id;
+JOIN CATEGORY c ON sub.c_id = c.c_id
+ORDER BY sub.avg_qty ASC;
 ```
 
 <img width="1600" height="815" alt="WhatsApp Image 2026-04-26 at 14 07 31 (2)" src="https://github.com/user-attachments/assets/ee23f6e9-3de9-4585-9b02-affe599f1ea3" />
@@ -401,16 +447,22 @@ JOIN CATEGORY c ON sub.c_id = c.c_id;
 **Form A — Direct GROUP BY:**
 ```sql
 SELECT
-    EXTRACT(YEAR  FROM so.order_date) AS order_year,
-    EXTRACT(MONTH FROM so.order_date) AS order_month,
-    s.s_name,
-    COUNT(so.order_id)                     AS orders_count,
-    SUM(so.total_amount)                   AS monthly_revenue,
-    ROUND(AVG(so.expected_delivery - so.order_date), 1) AS avg_delivery_days
+    EXTRACT(YEAR  FROM so.order_date)                    AS order_year,
+    EXTRACT(MONTH FROM so.order_date)                    AS order_month,
+    s.s_name                                             AS supplier_name,
+    s.s_email                                            AS supplier_email,
+    COUNT(so.order_id)                                   AS orders_count,
+    SUM(so.total_amount)                                 AS monthly_revenue,
+    ROUND(AVG(so.expected_delivery - so.order_date), 1) AS avg_delivery_days,
+    SUM(so.total_items_count)                            AS total_items_ordered
 FROM STOCK_ORDERS so
 JOIN SUPPLIERS s ON so.s_id = s.s_id
 WHERE so.order_status IN ('Shipped', 'Delivered')
-GROUP BY EXTRACT(YEAR FROM so.order_date), EXTRACT(MONTH FROM so.order_date), s.s_name
+GROUP BY
+    EXTRACT(YEAR  FROM so.order_date),
+    EXTRACT(MONTH FROM so.order_date),
+    s.s_name,
+    s.s_email
 ORDER BY order_year DESC, order_month DESC, monthly_revenue DESC;
 ```
 
@@ -419,16 +471,33 @@ ORDER BY order_year DESC, order_month DESC, monthly_revenue DESC;
 **Form B — CTE (WITH clause):**
 ```sql
 WITH monthly_orders AS (
-    SELECT EXTRACT(YEAR FROM so.order_date) AS order_year,
-           EXTRACT(MONTH FROM so.order_date) AS order_month,
-           so.s_id, COUNT(so.order_id) AS orders_count, ...
+    SELECT
+        EXTRACT(YEAR  FROM so.order_date)                AS order_year,
+        EXTRACT(MONTH FROM so.order_date)                AS order_month,
+        so.s_id,
+        COUNT(so.order_id)                               AS orders_count,
+        SUM(so.total_amount)                             AS monthly_revenue,
+        ROUND(AVG(so.expected_delivery - so.order_date),1) AS avg_delivery_days,
+        SUM(so.total_items_count)                        AS total_items_ordered
     FROM STOCK_ORDERS so
     WHERE so.order_status IN ('Shipped', 'Delivered')
-    GROUP BY EXTRACT(YEAR FROM so.order_date), EXTRACT(MONTH FROM so.order_date), so.s_id
+    GROUP BY
+        EXTRACT(YEAR  FROM so.order_date),
+        EXTRACT(MONTH FROM so.order_date),
+        so.s_id
 )
-SELECT mo.order_year, mo.order_month, s.s_name, ...
+SELECT
+    mo.order_year,
+    mo.order_month,
+    s.s_name                                             AS supplier_name,
+    s.s_email                                            AS supplier_email,
+    mo.orders_count,
+    mo.monthly_revenue,
+    mo.avg_delivery_days,
+    mo.total_items_ordered
 FROM monthly_orders mo
-JOIN SUPPLIERS s ON mo.s_id = s.s_id;
+JOIN SUPPLIERS s ON mo.s_id = s.s_id
+ORDER BY mo.order_year DESC, mo.order_month DESC, mo.monthly_revenue DESC;
 ```
 
 <img width="1600" height="812" alt="WhatsApp Image 2026-04-26 at 14 07 31" src="https://github.com/user-attachments/assets/3c199fbe-8303-46fb-b35e-62868face8bd" />
@@ -739,50 +808,209 @@ WHERE w_id IN (
 
 **[View Full RollbackCommit.sql](./Stage%202/RollbackCommit.sql)**
 
-### Demo A — ROLLBACK
-| Step | Description | DB State |
-|:----|:-------|:---------|
-| **Before** | SELECT H&M prices before update | Original prices |
-| **During Transaction** | UPDATE price by +15% | Increased prices (not yet committed) |
-| **After ROLLBACK** | DB reverted to previous state | Original prices exactly as before |
+### ROLLBACK
 
-![Rollback Demo Execution](./Stage%202/screenshots/rollback.png)
+**Step 1 — Before price change (SELECT H&M prices):**
+```sql
+SELECT p_id, p_name, p_brand, p_price
+FROM PRODUCTS
+WHERE p_brand = 'H&M'
+ORDER BY p_id;
+```
+
+<img width="1600" height="819" alt="WhatsApp Image 2026-05-03 at 00 02 59" src="https://github.com/user-attachments/assets/b1876297-a319-4734-8298-19aebb0c50aa" />
+
+**Step 2 — Raising prices by 15% (UPDATE within transaction):**
+```sql
+BEGIN;
+
+UPDATE PRODUCTS
+SET p_price = ROUND(p_price * 1.15, 2)
+WHERE p_brand = 'H&M';
+```
+
+<img width="1314" height="1225" alt="WhatsApp Image 2026-05-03 at 00 34 45" src="https://github.com/user-attachments/assets/6b952cc9-d0e9-4cfd-a0d0-8ecf40a65c3d" />
+
+**Step 3 — Display table after the change (prices increased, not yet committed):**
+```sql
+SELECT p_id, p_name, p_brand, p_price
+FROM PRODUCTS
+WHERE p_brand = 'H&M'
+ORDER BY p_id;
+```
+
+<img width="1289" height="1230" alt="WhatsApp Image 2026-05-03 at 00 34 45 (1)" src="https://github.com/user-attachments/assets/08a55611-2a47-48a1-9e76-6635cde439ae" />
+
+**Step 4 — Running ROLLBACK to cancel the changes:**
+```sql
+ROLLBACK;
+```
+
+<img width="1315" height="1224" alt="WhatsApp Image 2026-05-03 at 00 34 46" src="https://github.com/user-attachments/assets/85cac715-024c-498c-b7a6-954837889c34" />
+
+**Step 5 — Display table after ROLLBACK (original prices restored):**
+```sql
+SELECT p_id, p_name, p_brand, p_price
+FROM PRODUCTS
+WHERE p_brand = 'H&M'
+ORDER BY p_id;
+```
+
+<img width="1412" height="1237" alt="WhatsApp Image 2026-05-03 at 00 34 46 (1)" src="https://github.com/user-attachments/assets/9b23c58b-a958-4d42-a877-78ce37981364" />
 
 
-### Demo B — COMMIT
-| Step | Description | DB State |
-|:----|:-------|:---------|
-| **Before** | SELECT Shipped orders past delivery date | Orders with Shipped status |
-| **During Transaction** | UPDATE to Delivered | Orders with Delivered status (not committed) |
-| **After COMMIT** | Changes are permanent | Orders remain Delivered after connection close |
+### COMMIT
 
-![Commit Demo Execution](./Stage%202/screenshots/commit.png)
+**Step 1 — Before status change (SELECT Shipped orders past delivery date):**
+```sql
+SELECT order_id, order_date, order_status, expected_delivery, total_amount
+FROM STOCK_ORDERS
+WHERE order_status = 'Shipped'
+  AND expected_delivery < CURRENT_DATE
+ORDER BY expected_delivery;
+```
+
+<img width="1435" height="1216" alt="WhatsApp Image 2026-05-03 at 00 52 56" src="https://github.com/user-attachments/assets/b3ed9803-337f-49ea-879e-f3e4fa9282d6" />
+
+**Step 2 — Updating status from Shipped to Delivered:**
+```sql
+BEGIN;
+
+UPDATE STOCK_ORDERS
+SET order_status = 'Delivered'
+WHERE order_status = 'Shipped'
+  AND expected_delivery < CURRENT_DATE;
+```
+
+<img width="1482" height="1218" alt="WhatsApp Image 2026-05-03 at 00 52 56 (1)" src="https://github.com/user-attachments/assets/184de525-a7c0-466f-ade2-0d607b954401" />
+
+**Step 3 — Display data before COMMIT (380 rows — orders now shown as Delivered):**
+```sql
+SELECT order_id, order_date, order_status, expected_delivery, total_amount
+FROM STOCK_ORDERS
+WHERE order_status = 'Delivered'
+  AND expected_delivery < CURRENT_DATE
+ORDER BY expected_delivery;
+```
+
+<img width="1600" height="1183" alt="WhatsApp Image 2026-05-03 at 00 52 57" src="https://github.com/user-attachments/assets/c09d6f82-b972-476b-a207-0f296264b53a" />
+
+**Step 4 — Running COMMIT to finalize the changes:**
+```sql
+COMMIT;
+```
+
+<img width="1600" height="1183" alt="WhatsApp Image 2026-05-03 at 00 52 57" src="https://github.com/user-attachments/assets/aa037eeb-c80f-41ca-b9fb-022a290a7fbd" />
+
+**Step 5 — Display data after COMMIT (385 rows — changes are permanent):**
+```sql
+SELECT order_id, order_date, order_status, expected_delivery, total_amount
+FROM STOCK_ORDERS
+WHERE order_status = 'Delivered'
+  AND expected_delivery < CURRENT_DATE
+ORDER BY expected_delivery;
+```
+
+<img width="1600" height="1053" alt="WhatsApp Image 2026-05-03 at 00 52 57 (2)" src="https://github.com/user-attachments/assets/75d7adc7-cd20-412e-a6b8-9c92b6116be1" />
 
 
 ## Constraints
 
-**[View Full Constraints.sql](./Stage%202/Constraints.sql)**
-
 ### Constraint 1 — `chk_luxury_min_price` on PRODUCTS
-**Description:** מוצרי Gucci ו-Prada חייבים לעלות לפחות 50 ש"ח.
+**Description:** כל מוצר שהוא ממותג Prada או Gucci חייב לעלות לפחות 100 שקל.
 **Motivation:** Prevents entering a negligible price for luxury items, which could cause financial loss.
-**Violation Test:** Inserting a Gucci product at price 10 -> `ERROR: violates check constraint "chk_luxury_min_price"`
 
-![Constraint 1 Execution](./Stage%202/screenshots/constraint1.png)
+**ALTER TABLE Statement:**
+```sql
+ALTER TABLE PRODUCTS
+ADD CONSTRAINT chk_luxury_min_price
+CHECK (
+    (p_brand NOT IN ('Gucci', 'Prada'))
+    OR
+    (p_brand IN ('Gucci', 'Prada') AND p_price >= 100)
+);
+```
+
+<img width="1269" height="1222" alt="WhatsApp Image 2026-05-03 at 00 02 57" src="https://github.com/user-attachments/assets/6b64ed86-a184-4218-9229-1aebc02233c3" />
+
+**Violation Test:**
+```sql
+INSERT INTO PRODUCTS (p_id, p_name, p_brand, p_price)
+VALUES (99999, 'Classic Leather Wallet', 'Gucci', 50.00);
+-- ERROR: new row for relation "products" violates check constraint "chk_luxury_min_price"
+```
+
+<img width="1600" height="1186" alt="WhatsApp Image 2026-05-03 at 00 02 58" src="https://github.com/user-attachments/assets/1257493a-f3e8-4573-abf9-ec41c17fa9e0" />
+
 
 ### Constraint 2 — `chk_max_delivery_gap` on STOCK_ORDERS
-**Description:** תאריך אספקה צפוי לא יכול להיות יותר מ-365 יום מתאריך ההזמנה.
+**Description:** הגבלת תאריך אספקה צפוי - לא יותר מ-365 יום קדימה.
 **Motivation:** Prevents typing errors with wrong years in the delivery date.
-**Violation Test:** Inserting an order with expected_delivery = today + 400 -> error.
 
-![Constraint 2 Execution](./Stage%202/screenshots/constraint2.png)
+**ALTER TABLE Statement:**
+```sql
+ALTER TABLE STOCK_ORDERS
+ADD CONSTRAINT chk_max_delivery_gap
+CHECK (expected_delivery <= order_date + INTERVAL '365 days');
+```
+
+<img width="1345" height="1223" alt="WhatsApp Image 2026-05-03 at 00 02 57 (1)" src="https://github.com/user-attachments/assets/30c253b8-63b5-4fe1-b7fa-f9c0cc3ce134" />
+
+**Violation Test:**
+```sql
+INSERT INTO STOCK_ORDERS (order_id, s_id, order_date, expected_delivery, total_amount)
+VALUES (88888, 1, CURRENT_DATE, CURRENT_DATE + INTERVAL '5 years', 1500);
+-- ERROR: new row for relation "stock_orders" violates check constraint "chk_max_delivery_gap"
+```
+
+<img width="1514" height="1222" alt="WhatsApp Image 2026-05-03 at 00 02 58 (1)" src="https://github.com/user-attachments/assets/b0db8cc2-118e-4388-bbb0-1dc26c475c67" />
+
 
 ### Constraint 3 — `chk_quantity_range` on ORDER_ITEMS
-**Description:** כמות בפריט הזמנה חייבת להיות בין 1 ל-10,000.
+**Description:** הגבלת כמות בפריט הזמנה - עסקת מינימום 1, מקסימום 10,000.
 **Motivation:** Prevents inserting quantity 0 (logical failure) or unreasonable quantities like 1,000,000 (typing error).
-**Violation Test:** quantity = 0 -> error. quantity = 15000 -> error.
 
-![Constraint 3 Execution](./Stage%202/screenshots/constraint3.png)
+**ALTER TABLE Statement:**
+```sql
+ALTER TABLE ORDER_ITEMS
+ADD CONSTRAINT chk_quantity_range
+CHECK (quantity BETWEEN 1 AND 10000);
+```
+
+<img width="1473" height="1234" alt="WhatsApp Image 2026-05-03 at 00 02 57 (2)" src="https://github.com/user-attachments/assets/4fbfba64-cbde-41cc-b9e2-f98d13ebbb81" />
+
+**Violation Test:**
+```sql
+-- Quantity 0 — will cause an error:
+INSERT INTO ORDER_ITEMS (item_id, unit_cost, quantity, discount_percent, order_id, v_id)
+VALUES (99999, 100, 0, 0, 1, 1);
+-- ERROR: new row for relation "order_items" violates check constraint "chk_quantity_range"
+
+-- Quantity 15000 — will cause an error:
+INSERT INTO ORDER_ITEMS (item_id, unit_cost, quantity, discount_percent, order_id, v_id)
+VALUES (99999, 100, 15000, 0, 1, 1);
+-- ERROR: new row for relation "order_items" violates check constraint "chk_quantity_range"
+```
+
+<img width="1494" height="1227" alt="WhatsApp Image 2026-05-03 at 00 02 58 (2)" src="https://github.com/user-attachments/assets/f81e75bb-e539-4f5d-971a-23032e4bc3be" />
+
+
+**All Constraints — Verification Query:**
+```sql
+SELECT
+    tc.table_name,
+    tc.constraint_name,
+    tc.constraint_type,
+    cc.check_clause
+FROM information_schema.table_constraints tc
+LEFT JOIN information_schema.check_constraints cc
+    ON tc.constraint_name = cc.constraint_name
+WHERE tc.table_name IN ('products', 'stock_orders', 'order_items')
+  AND tc.constraint_type = 'CHECK'
+ORDER BY tc.table_name, tc.constraint_name;
+```
+
+<img width="1600" height="819" alt="WhatsApp Image 2026-05-03 at 00 02 59" src="https://github.com/user-attachments/assets/409ba966-3998-41bd-826a-272e915f42bf" />
 
 
 ## Indexes
@@ -809,7 +1037,7 @@ GROUP BY s.s_id, s.s_name
 ORDER BY total_value DESC;
 ```
 
-![Index 1 Before](./Stage%202/screenshots/index1_before.png)
+<img width="1600" height="1145" alt="WhatsApp Image 2026-05-02 at 23 01 18" src="https://github.com/user-attachments/assets/72be408b-b11d-483e-831a-aac7c6d0ee13" />
 
 **Index Creation:**
 ```sql
@@ -836,7 +1064,7 @@ GROUP BY s.s_id, s.s_name
 ORDER BY total_value DESC;
 ```
 
-![Index 1 After](./Stage%202/screenshots/index1_after.png)
+<img width="1584" height="1172" alt="WhatsApp Image 2026-05-02 at 23 01 19 (3)" src="https://github.com/user-attachments/assets/161efcd1-5b54-47fe-bdd6-6b3c1a595a82" />
 
 
 ### Index 2 — `idx_variants_product_qty` on PRODUCT_VARIANTS(p_id, quantity_on_hand)
@@ -861,7 +1089,7 @@ HAVING AVG(pv.quantity_on_hand) < 50
 ORDER BY avg_qty;
 ```
 
-![Index 2 Before](./Stage%202/screenshots/index2_before.png)
+<img width="1521" height="1097" alt="WhatsApp Image 2026-05-02 at 23 01 19 (4)" src="https://github.com/user-attachments/assets/75942260-a7cd-4a9b-b384-9ce5518c0964" />
 
 **Index Creation:**
 ```sql
@@ -888,7 +1116,7 @@ HAVING AVG(pv.quantity_on_hand) < 50
 ORDER BY avg_qty;
 ```
 
-![Index 2 After](./Stage%202/screenshots/index2_after.png)
+<img width="1567" height="1174" alt="WhatsApp Image 2026-05-02 at 23 01 19 (5)" src="https://github.com/user-attachments/assets/574bc4f5-e9f1-44ce-8f49-62ccc62af612" />
 
 
 ### Index 3 — `idx_order_items_variant_order` on ORDER_ITEMS(v_id, order_id)
@@ -917,7 +1145,7 @@ ORDER BY total_units DESC
 LIMIT 5;
 ```
 
-![Index 3 Before](./Stage%202/screenshots/index3_before.png)
+<img width="1600" height="1060" alt="WhatsApp Image 2026-05-02 at 23 01 19 (6)" src="https://github.com/user-attachments/assets/6f593cfc-436f-49b8-9740-6f1231ab081c" />
 
 **Index Creation:**
 ```sql
@@ -948,5 +1176,20 @@ ORDER BY total_units DESC
 LIMIT 5;
 ```
 
-![Index 3 After](./Stage%202/screenshots/index3_after.png)
+<img width="1600" height="1099" alt="WhatsApp Image 2026-05-02 at 23 01 20" src="https://github.com/user-attachments/assets/126231f4-2084-4fe2-825c-fb7e02c41aa1" />
 
+
+**All Created Indexes — Verification Query:**
+```sql
+SELECT
+    schemaname,
+    tablename,
+    indexname,
+    indexdef
+FROM pg_indexes
+WHERE tablename IN ('stock_orders', 'product_variants', 'order_items')
+  AND indexname LIKE 'idx_%'
+ORDER BY tablename, indexname;
+```
+
+<img width="1600" height="852" alt="WhatsApp Image 2026-05-02 at 23 01 20 (1)" src="https://github.com/user-attachments/assets/cb36aed3-f97a-4f86-9925-44298ddb12de" />
