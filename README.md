@@ -809,7 +809,7 @@ GROUP BY s.s_id, s.s_name
 ORDER BY total_value DESC;
 ```
 
-![Index 1 Before](./Stage%202/screenshots/index1_before.png)
+<img width="1600" height="1145" alt="WhatsApp Image 2026-05-02 at 23 01 18" src="https://github.com/user-attachments/assets/72be408b-b11d-483e-831a-aac7c6d0ee13" />
 
 **Index Creation:**
 ```sql
@@ -836,7 +836,7 @@ GROUP BY s.s_id, s.s_name
 ORDER BY total_value DESC;
 ```
 
-![Index 1 After](./Stage%202/screenshots/index1_after.png)
+<img width="1584" height="1172" alt="WhatsApp Image 2026-05-02 at 23 01 19 (3)" src="https://github.com/user-attachments/assets/161efcd1-5b54-47fe-bdd6-6b3c1a595a82" />
 
 
 ### Index 2 — `idx_variants_product_qty` on PRODUCT_VARIANTS(p_id, quantity_on_hand)
@@ -861,7 +861,7 @@ HAVING AVG(pv.quantity_on_hand) < 50
 ORDER BY avg_qty;
 ```
 
-![Index 2 Before](./Stage%202/screenshots/index2_before.png)
+<img width="1521" height="1097" alt="WhatsApp Image 2026-05-02 at 23 01 19 (4)" src="https://github.com/user-attachments/assets/75942260-a7cd-4a9b-b384-9ce5518c0964" />
 
 **Index Creation:**
 ```sql
@@ -888,7 +888,7 @@ HAVING AVG(pv.quantity_on_hand) < 50
 ORDER BY avg_qty;
 ```
 
-![Index 2 After](./Stage%202/screenshots/index2_after.png)
+<img width="1567" height="1174" alt="WhatsApp Image 2026-05-02 at 23 01 19 (5)" src="https://github.com/user-attachments/assets/574bc4f5-e9f1-44ce-8f49-62ccc62af612" />
 
 
 ### Index 3 — `idx_order_items_variant_order` on ORDER_ITEMS(v_id, order_id)
@@ -917,7 +917,7 @@ ORDER BY total_units DESC
 LIMIT 5;
 ```
 
-![Index 3 Before](./Stage%202/screenshots/index3_before.png)
+<img width="1600" height="1060" alt="WhatsApp Image 2026-05-02 at 23 01 19 (6)" src="https://github.com/user-attachments/assets/6f593cfc-436f-49b8-9740-6f1231ab081c" />
 
 **Index Creation:**
 ```sql
@@ -948,5 +948,5 @@ ORDER BY total_units DESC
 LIMIT 5;
 ```
 
-![Index 3 After](./Stage%202/screenshots/index3_after.png)
+<img width="1600" height="1099" alt="WhatsApp Image 2026-05-02 at 23 01 20" src="https://github.com/user-attachments/assets/126231f4-2084-4fe2-825c-fb7e02c41aa1" />
 
