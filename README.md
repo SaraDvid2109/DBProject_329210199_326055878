@@ -253,7 +253,7 @@ Ensuring data safety is a core part of the system's maintenance.
 | **[RollbackCommit.sql](./Stage%202/RollbackCommit.sql)** | ROLLBACK & COMMIT demonstration |
 | **[Index.sql](./Stage%202/Index.sql)** | 3 indexes with EXPLAIN ANALYZE before/after |
 | **[Report.md](./Stage%202/Report.md)** | Explanations report — motivation and benefits for indexes and constraints |
-| **backup2** | Full database backup after Stage 2 changes |
+| **[backup](./Stage%202/backup/stage1_full_backup.sql)*** | Full database backup after Stage 2 changes |
 
 
 ## SELECT Queries (Dual-Form)
