@@ -25,6 +25,14 @@
   - [Constraints](#constraints)
   - [Indexes](#indexes)
 
+- [Stage 3: Integration & Views](#stage-3-integration--views)
+  - [Stage 3 Files](#stage-3-files)
+  - [The Other Department — Reverse Engineering](#the-other-department--reverse-engineering)
+  - [Integration Design Decisions](#integration-design-decisions)
+  - [Integration SQL Commands](#integration-sql-commands)
+  - [Views & Queries](#views--queries)
+  - [Backup](#backup)
+
 
 ## Introduction
 The **ClothoHub Database** is a comprehensive procurement and inventory management system for fashion retailers. 
@@ -1191,3 +1199,282 @@ ORDER BY tablename, indexname;
 ```
 
 <img width="1600" height="852" alt="WhatsApp Image 2026-05-02 at 23 01 20 (1)" src="https://github.com/user-attachments/assets/cb36aed3-f97a-4f86-9925-44298ddb12de" />
+
+
+---
+
+# Stage 3: Integration & Views
+
+## Stage 3 Files
+
+| File | Description |
+|:-----|:------------|
+| **[Integrate.sql](./Stage%203/Integrate.sql)** | ALTER TABLE commands + new junction tables for integration |
+| **[Views.sql](./Stage%203/Views.sql)** | 3 views + 2 queries per view |
+| **[backup3.sql](./Stage%203/backup3.sql)** | Full database backup after Stage 3 changes |
+| **[DSD — Other Dept.](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_1.png)** | DSD of the received (Clothing Design) department |
+| **[ERD — Other Dept.](./Stage%203/ERDAndDSTFiles/clothing_design_ERD.png)** | ERD reconstructed via reverse engineering |
+| **[ERD — Integrated](./Stage%203/ERDAndDSTFiles/integrated_ERD.png)** | Combined ERD after integration |
+| **[DSD — Integrated](./Stage%203/ERDAndDSTFiles/integrated_DSD_1.png)** | Combined DSD after integration |
+
+
+## The Other Department — Reverse Engineering
+
+We received a backup from the **Clothing Design & Production** department. Using the backup, we reconstructed the DSD and then produced the ERD via reverse engineering.
+
+### DSD of the Received Department
+
+| Page | Diagram |
+| :--- | :--- |
+| **DSD (1)** | ![DSD Other Dept 1](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_1.png) |
+| **DSD (2)** | ![DSD Other Dept 2](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_2.png) |
+
+### Reverse Engineering Algorithm
+To reconstruct the ERD from the DSD (schema), we applied the following reverse-engineering steps:
+
+1. **Identify Entities** — Each table in the DSD becomes an Entity in the ERD. The Primary Key columns become the entity's identifier attribute.
+2. **Identify Attributes** — Non-key columns of each table become regular attributes of the corresponding entity.
+3. **Reconstruct Relationships from Foreign Keys** — Each Foreign Key in a table points to another table, indicating a relationship. The cardinality is inferred from whether the FK column is `NOT NULL` (mandatory) or nullable (optional), and whether it's part of the PK (weak entity or identifying relationship).
+4. **Identify Junction Tables (Many-to-Many)** — A table whose Primary Key is a composite of two (or more) Foreign Keys represents a Many-to-Many relationship and is translated to a relationship diamond with attributes (if any extra columns exist).
+5. **Handle Weak Entities** — A table whose PK includes a FK to another table and that cannot exist independently is modeled as a weak entity with a double-rectangle in the ERD.
+
+### ERD of the Received Department
+
+| Type | Diagram |
+| :--- | :--- |
+| **ERD** | ![ERD Other Dept](./Stage%203/ERDAndDSTFiles/clothing_design_ERD.png) |
+
+
+## Integration Design Decisions
+
+With two ERDs in hand — our **Inventory & Procurement** system and the received **Clothing Design & Production** system — we designed a unified ERD. The following decisions were made during the integration process:
+
+| Decision | Rationale |
+|:---------|:----------|
+| **Merged `SUPPLIER`/`PRODUCT` from the other dept into our `SUPPLIERS`/`PRODUCTS`** | Both departments shared the concepts of suppliers and products. Rather than maintaining two separate tables, we extended our existing tables with the additional attributes (`rating`, `type`, `season`, `year`) to avoid redundancy. |
+| **Dropped junction tables `supplied_by`, `PRODUCT` (other dept), `model`, `collection`** | These tables were intermediate structures used only in the other department's schema. Their data and relationships were absorbed into the integrated schema. |
+| **Added `WORKS_ON` junction table** | The other department had employees working on specific product variants. We created a new `WORKS_ON` table linking `EMPLOYEE` and `PRODUCT_VARIANTS` with an `hours` attribute to represent the work allocation relationship. |
+| **Added `REQUIRED` junction table** | The other department tracked which raw materials (`MATERIAL`) are required for each product variant. We created a `REQUIRED` table linking `MATERIAL` and `PRODUCT_VARIANTS` with an `amount` attribute. |
+| **Added `m_id` FK to `ORDER_ITEMS`** | To connect procurement orders to specific raw materials used in production, we added an optional `m_id` Foreign Key to `ORDER_ITEMS`, enabling traceability from an order line item to its material. |
+| **Renamed `material_id` → `m_id` in `MATERIAL`** | Standardized the primary key naming convention to align with our existing schema style (e.g., `s_id`, `p_id`, `w_id`). |
+| **Added `work_time` to `PRODUCT_VARIANTS`** | Captured the production work time per variant, bridging the manufacturing data from the other department's scope into our inventory records. |
+
+### Integrated ERD & DSD
+
+| Type | Diagram |
+| :--- | :--- |
+| **Integrated ERD** | ![Integrated ERD](./Stage%203/ERDAndDSTFiles/integrated_ERD.png) |
+| **Integrated DSD** | ![Integrated DSD](./Stage%203/ERDAndDSTFiles/integrated_DSD_1.png) |
+
+
+## Integration SQL Commands
+
+All integration changes were made using `ALTER TABLE` and `CREATE TABLE` commands on the **existing** tables. No table was dropped and recreated from scratch.
+**[View Integrate.sql](./Stage%203/Integrate.sql)**
+
+### Step 0 — Drop Redundant Tables from the Other Department
+```sql
+DROP TABLE IF EXISTS required;
+DROP TABLE IF EXISTS works_on;
+DROP TABLE IF EXISTS supplied_by;
+DROP TABLE IF EXISTS PRODUCT;
+DROP TABLE IF EXISTS SUPPLIER;
+DROP TABLE IF EXISTS model;
+DROP TABLE IF EXISTS collection;
+```
+
+### Step 1 — Extend Existing Tables (ALTER TABLE)
+```sql
+-- Add collection-related fields to PRODUCTS
+ALTER TABLE PRODUCTS
+ADD COLUMN season VARCHAR(50),
+ADD COLUMN year   NUMERIC(4);
+
+-- Add production work time to PRODUCT_VARIANTS
+ALTER TABLE PRODUCT_VARIANTS
+ADD COLUMN work_time NUMERIC(10,2);
+
+-- Add supplier classification fields to SUPPLIERS
+ALTER TABLE SUPPLIERS
+ADD COLUMN rating NUMERIC(2),
+ADD COLUMN type   VARCHAR(50);
+```
+
+### Step 2 — Standardize Column Name & Add Foreign Key
+```sql
+-- Rename primary key to match our naming convention
+ALTER TABLE MATERIAL RENAME COLUMN material_id TO m_id;
+
+-- Link ORDER_ITEMS to MATERIAL
+ALTER TABLE ORDER_ITEMS
+ADD COLUMN m_id INTEGER;
+
+ALTER TABLE ORDER_ITEMS
+ADD CONSTRAINT fk_order_material
+    FOREIGN KEY (m_id) REFERENCES MATERIAL(m_id) ON DELETE SET NULL;
+```
+
+### Step 3 — Create New Junction Tables
+```sql
+CREATE TABLE WORKS_ON (
+    e_id  INTEGER,
+    v_id  NUMERIC(10),
+    hours NUMERIC(5,2) DEFAULT 0 CHECK (hours >= 0),
+    PRIMARY KEY (e_id, v_id),
+    FOREIGN KEY (e_id) REFERENCES EMPLOYEE(employee_id) ON DELETE CASCADE,
+    FOREIGN KEY (v_id) REFERENCES PRODUCT_VARIANTS(v_id) ON DELETE CASCADE
+);
+
+CREATE TABLE REQUIRED (
+    m_id   INTEGER,
+    v_id   NUMERIC(10),
+    amount NUMERIC(10,2) NOT NULL CHECK (amount > 0),
+    PRIMARY KEY (m_id, v_id),
+    FOREIGN KEY (m_id) REFERENCES MATERIAL(m_id)         ON DELETE CASCADE,
+    FOREIGN KEY (v_id) REFERENCES PRODUCT_VARIANTS(v_id) ON DELETE CASCADE
+);
+```
+
+
+## Views & Queries
+
+**[View Views.sql](./Stage%203/Views.sql)**
+
+### View 1 — `vw_supplier_orders` (Procurement Department Perspective)
+**Description:** מבט זה מאחד את טבלת הספקים וטבלת הזמנות המלאי. הוא נועד להציג למנהלי הרכש תמונה מלאה ונגישה הכוללת את שם הספק, סוג הפעילות שלו (מוצר או חומר), ותאריכי וסטטוס ההזמנות — כל זאת ללא צורך לבצע JOIN בכל פעם.
+**GUI Module:** "Procurement Management" screen — supplier activity overview panel.
+
+```sql
+CREATE VIEW vw_supplier_orders AS
+SELECT
+    s.s_name       AS supplier_name,
+    s.type         AS supplier_type,
+    so.order_id,
+    so.order_date,
+    so.order_status,
+    so.total_amount
+FROM SUPPLIERS s
+JOIN STOCK_ORDERS so ON s.s_id = so.s_id;
+```
+
+**Sample Data (`SELECT * FROM vw_supplier_orders LIMIT 10;`):**
+```sql
+SELECT * FROM vw_supplier_orders LIMIT 10;
+```
+
+#### Query 1 on View — Total Spending per Supplier (Budget Analysis)
+**Description:** מחשבת את סך ההוצאות לכל ספק, ממוינת מהגבוה לנמוך. משמשת לניתוח תקציבי ולזיהוי הספקים בעלי ההשפעה הגדולה ביותר על עלויות הרכש.
+
+```sql
+SELECT supplier_name, SUM(total_amount) AS total_spent
+FROM vw_supplier_orders
+GROUP BY supplier_name
+ORDER BY total_spent DESC;
+```
+
+#### Query 2 on View — Suppliers with Open (Pending) Orders (Logistics Tracking)
+**Description:** מזהה ספקים שיש להם הזמנות פתוחות (Pending), כולל ספירת ההזמנות. קריטי למעקב לוגיסטי ולתיאום עם הספקים לגבי זמני אספקה.
+
+```sql
+SELECT supplier_name, COUNT(order_id) AS pending_orders_count
+FROM vw_supplier_orders
+WHERE order_status = 'Pending'
+GROUP BY supplier_name;
+```
+
+
+### View 2 — `vw_production_team` (Clothing Design & Production Perspective)
+**Description:** מבט זה מספק ניתוח מעמיק של תהליך הייצור הפנימי. הוא משלב את טבלת העובדים, הקשר שלהם למשימות (`WORKS_ON`), והמוצרים המיוצרים ממותג Nova. המבט מאפשר למנהלי הייצור לראות אילו עובדים מושקעים בייצור ובהקצאת השעות לכל וריאציה ספציפית.
+**GUI Module:** "Production Planning" screen — employee workload allocation per product variant.
+
+```sql
+CREATE VIEW vw_production_team AS
+SELECT
+    e.first_name   AS employee_name,
+    e.role         AS employee_role,
+    p.p_name       AS product_name,
+    v.v_color      AS color,
+    w.hours        AS allocated_hours
+FROM EMPLOYEE e
+JOIN WORKS_ON w        ON e.employee_id = w.e_id
+JOIN PRODUCT_VARIANTS v ON w.v_id = v.v_id
+JOIN PRODUCTS p        ON v.p_id = p.p_id
+WHERE p.p_brand = 'Nova';
+```
+
+**Sample Data (`SELECT * FROM vw_production_team LIMIT 10;`):**
+```sql
+SELECT * FROM vw_production_team LIMIT 10;
+```
+
+#### Query 1 on View — Workload Analysis per Employee (HR Planning)
+**Description:** מחשבת את סך שעות הייצור שהוקצו לכל עובד, ממוינת מהגבוה לנמוך. מאפשרת לזהות עובדים עמוסים ולאזן את עומסי העבודה.
+
+```sql
+SELECT employee_name, SUM(allocated_hours) AS total_production_hours
+FROM vw_production_team
+GROUP BY employee_name
+ORDER BY total_production_hours DESC;
+```
+
+#### Query 2 on View — Team Size per Product & Color (Group Efficiency Check)
+**Description:** מציגה כמה עובדים מוקצים לכל שילוב של מוצר וצבע. מאפשרת לזהות אם יש וריאציות עם צוות גדול מדי או קטן מדי — ולנהל את הייצור ביעילות.
+
+```sql
+SELECT product_name, color, COUNT(employee_name) AS team_size
+FROM vw_production_team
+GROUP BY product_name, color
+ORDER BY team_size DESC;
+```
+
+
+### View 3 — `vw_warehouse_stock` (Logistics & Inventory Perspective)
+**Description:** מבט לוגיסטי המשלב את המחסנים, המוצרים והווריאציות. הוא מעניק למנהלים תמונת מצב של המלאי הקיים, המיקום הפיזי של המוצרים, מי המנהל האחראי על המחסן, ומהן כמויות המלאי בפועל — תוך שילוב נתונים משני האגפים.
+**GUI Module:** "Warehouse Dashboard" screen — physical stock status per location.
+
+```sql
+CREATE VIEW vw_warehouse_stock AS
+SELECT
+    wh.w_location      AS location,
+    wh.manager_name,
+    p.p_brand          AS brand,
+    p.p_name           AS product_name,
+    v.v_color          AS color,
+    v.quantity_on_hand
+FROM WAREHOUSES wh
+JOIN PRODUCT_VARIANTS v ON wh.w_id = v.w_id
+JOIN PRODUCTS p         ON v.p_id = p.p_id;
+```
+
+**Sample Data (`SELECT * FROM vw_warehouse_stock LIMIT 10;`):**
+```sql
+SELECT * FROM vw_warehouse_stock LIMIT 10;
+```
+
+#### Query 1 on View — Stock Report for Seattle (Available Inventory)
+**Description:** שליפת כל הווריאציות של מוצרי Nova במחסן סיאטל, ממוינות לפי כמות מלאי עולה. מאפשרת לזהות במהירות פריטים בסכנת מחסור בנקודת חלוקה ספציפית.
+
+```sql
+SELECT product_name, color, quantity_on_hand
+FROM vw_warehouse_stock
+WHERE location = 'Seattle' AND brand = 'Nova'
+ORDER BY quantity_on_hand ASC;
+```
+
+#### Query 2 on View — Total Stock Volume per Warehouse (Logistics Load Summary)
+**Description:** מחשבת את סך הפריטים המאוחסנים בכל מחסן, ממוינת מהעמוס ביותר לפחות עמוס. מסייעת לזהות עומסים לוגיסטיים ולתכנן העברות מלאי בין מחסנים.
+
+```sql
+SELECT location, manager_name, SUM(quantity_on_hand) AS total_items_stored
+FROM vw_warehouse_stock
+GROUP BY location, manager_name
+ORDER BY total_items_stored DESC;
+```
+
+
+## Backup
+Ensuring data safety after integration is complete.
+
+* **Data Backup:** A full "Plain Text" SQL backup was taken after all integration changes and view creation, capturing the new unified schema and all data.
+* **Data Recovery:** The system can be fully restored using the pgAdmin Restore tool or by executing the `.sql` script in the Query Tool.
+* **[View Backup File](./Stage%203/backup3.sql)**
