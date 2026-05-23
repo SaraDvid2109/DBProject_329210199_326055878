@@ -50,21 +50,15 @@ try:
     # שלב 1: עדכון אילוץ המותגים לאפשר את Nova
     # ==========================================
     print("\n--- Step 1: Updating brand constraints ---")
-    cur.execute("""
-        SELECT conname
-        FROM pg_constraint
-        WHERE conrelid = 'products'::regclass
-        AND pg_get_constraintdef(oid) LIKE '%p_brand%';
-    """)
-    constraint_record = cur.fetchone()
     
-    if constraint_record:
-        constraint_name = constraint_record[0]
-        cur.execute(f"ALTER TABLE products DROP CONSTRAINT {constraint_name};")
-        
+    # מחיקת האילוץ המקורי שמופיע בשגיאה, ואת האילוץ החדש שנוצר בניסיון הקודם
+    cur.execute("ALTER TABLE products DROP CONSTRAINT IF EXISTS products_p_brand_check;")
+    cur.execute("ALTER TABLE products DROP CONSTRAINT IF EXISTS check_p_brand;")
+    
+    # יצירת האילוץ המעודכן שכולל את Nova
     cur.execute("""
         ALTER TABLE products 
-        ADD CONSTRAINT check_p_brand 
+        ADD CONSTRAINT products_p_brand_check 
         CHECK (p_brand IN ('Zara', 'Nike', 'Levi s', 'Adidas', 'H&M', 'Gucci', 'Prada', 'Uniqlo', 'Diesel', 'Gap', 'Nova'));
     """)
     print("✅ Brand constraint updated.")
@@ -183,7 +177,7 @@ try:
     cur.execute("SELECT COALESCE(MAX(item_id), 0) FROM order_items")
     next_item_id = cur.fetchone()[0] + 1
 
-    cur.execute("SELECT m_id, m_name FROM material")
+    cur.execute("SELECT m_id, material_name FROM material")
     materials_by_type = {}
     for m_id, m_name in cur.fetchall():
         materials_by_type.setdefault(m_name, []).append(m_id)
@@ -243,7 +237,7 @@ try:
     in_house_variants = cur.fetchall()
 
     if in_house_variants:
-        cur.execute("SELECT e_id FROM employee")
+        cur.execute("SELECT employee_id FROM employee")
         all_employees = [row[0] for row in cur.fetchall()]
 
         cur.execute("SELECT m_id FROM material")
@@ -271,13 +265,13 @@ try:
             for m_id in assigned_materials:
                 amount = round(random.uniform(0.5, 3.0), 2)
                 cur.execute(
-                    "INSERT INTO required_materials (m_id, v_id, amount) VALUES (%s, %s, %s)",
+                    "INSERT INTO required (m_id, v_id, amount) VALUES (%s, %s, %s)",
                     (m_id, v_id, amount)
                 )
                 required_materials_count += 1
 
         print(f"✅ Populated 'works_on' with {works_on_count} assignments.")
-        print(f"✅ Populated 'required_materials' with {required_materials_count} requirements.")
+        print(f"✅ Populated 'required' with {required_materials_count} requirements.")
 
     # ביצוע סופי של השמירה
     conn.commit()
