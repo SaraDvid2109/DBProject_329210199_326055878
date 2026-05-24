@@ -1287,7 +1287,9 @@ The following decisions were made during the integration process:
 | Type | Diagram |
 | :--- | :--- |
 | **Integrated ERD** | ![Integrated ERD](./Stage%203/ERDAndDSTFiles/integrated_ERD.png) |
-| **Integrated DSD** | ![Integrated DSD](./Stage%203/ERDAndDSTFiles/integrated_DSD_1.png) |
+| **Integrated DSD (1)** | ![Integrated DSD](./Stage%203/ERDAndDSTFiles/integrated_DSD_1.png) |
+| **Integrated DSD (2)** | ![Integrated DSD](./Stage%203/ERDAndDSTFiles/integrated_DSD_2.png) |
+
 
 
 
