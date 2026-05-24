@@ -1311,7 +1311,7 @@ DROP TABLE IF EXISTS collection;
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של הרצת פקודות DROP)_
 
-### Step 1 — Extend Existing Tables (ALTER TABLE)
+### Step 1 - Extend Existing Tables (ALTER TABLE)
 ```sql
 -- Add collection-related fields to PRODUCTS
 ALTER TABLE PRODUCTS
@@ -1330,7 +1330,7 @@ ADD COLUMN type   VARCHAR(50);
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של ביצוע ALTER TABLE על PRODUCTS, PRODUCT_VARIANTS, SUPPLIERS)_
 
-### Step 2 — Standardize Column Names in MATERIAL
+### Step 2 - Standardize Column Names in MATERIAL
 ```sql
 -- Rename to match our naming convention
 ALTER TABLE MATERIAL RENAME COLUMN material_id   TO m_id;
@@ -1339,7 +1339,7 @@ ALTER TABLE MATERIAL RENAME COLUMN material_name TO m_name;
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של RENAME COLUMN בטבלת MATERIAL)_
 
-### Step 3 — Standardize Column Names in EMPLOYEE
+### Step 3 - Standardize Column Names in EMPLOYEE
 ```sql
 -- Rename ID and phone
 ALTER TABLE EMPLOYEE RENAME COLUMN employee_id    TO e_id;
@@ -1354,7 +1354,7 @@ ALTER TABLE EMPLOYEE DROP COLUMN last_name;
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של הטבלה אחרי שינוי השמות ב-EMPLOYEE)_
 
-### Step 4 — Add Foreign Key: ORDER_ITEMS → MATERIAL
+### Step 4 - Add Foreign Key: ORDER_ITEMS → MATERIAL
 ```sql
 -- Link ORDER_ITEMS to MATERIAL
 ALTER TABLE ORDER_ITEMS
@@ -1367,7 +1367,7 @@ ADD CONSTRAINT fk_order_material
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של הוספת העמודה והאילוץ ב-ORDER_ITEMS)_
 
-### Step 5 — Update Brand Constraint to Include Nova
+### Step 5 - Update Brand Constraint to Include Nova
 ```sql
 ALTER TABLE PRODUCTS DROP CONSTRAINT IF EXISTS products_p_brand_check;
 ALTER TABLE PRODUCTS DROP CONSTRAINT IF EXISTS check_p_brand;
@@ -1379,7 +1379,7 @@ CHECK (p_brand IN ('Zara', 'Nike', 'Levi s', 'Adidas', 'H&M', 'Gucci', 'Prada', 
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של עדכון האילוץ)_
 
-### Step 6 — Create New Junction Tables
+### Step 6 - Create New Junction Tables
 ```sql
 CREATE TABLE WORKS_ON (
     e_id  INTEGER,
@@ -1408,34 +1408,34 @@ CREATE TABLE REQUIRED (
 
 **[View script.py](./Stage%203/script.py)**
 
-The Python script handles all **data population** for the integrated system. It runs **after** `Integrate.sql` has been applied.
+The Python script handles all **data population** for the integrated system. 
 
-### Step 1 — Update Season & Year for Existing Products
+It runs **after** `Integrate.sql` has been applied.
+
+### Step 1 - Update Season & Year for Existing Products
 **Description:** עדכון שדות `season` ו-`year` לכל המוצרים הקיימים שנוספו בשלבים קודמים, לפי שם המוצר (חורף/קיץ/כל-עונה).
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Updated X existing products.`)_
-
-### Step 2 — Create Warehouse 16 (Seattle)
+### Step 2 - Create Warehouse 16 (Seattle)
 **Description:** יצירת מחסן חדש (מחסן 16, סיאטל) שישמש לאחסון מוצרי Nova של אגף העיצוב.
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Warehouse 16 (Seattle) created successfully.`)_
 
-### Step 3 — Generate Nova Products & Variants
+### Step 3 - Generate Nova Products & Variants
 **Description:** יצירת 15 מוצרי תיקים ממותג Nova (מוצרי האגף המשולב) עם וריאציות צבע שונות, ושיבוצם במחסן 16.
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Created 15 unique 'Nova' bags with X variants.`)_
 
-### Step 4 — Update Suppliers (Type & Rating)
+### Step 4 - Update Suppliers (Type & Rating)
 **Description:** עדכון כל הספקים עם `type = 'PRODUCT'` כברירת מחדל, וסימון ספקי חומרי גלם (901-904) כ-`type = 'MATERIAL'`. הוספת דירוג אקראי לכל ספק.
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Suppliers updated.`)_
 
-### Step 5 — Generate Material Orders
+### Step 5 - Generate Material Orders
 **Description:** יצירת הזמנות רכש לחומרי גלם עבור כל סוג חומר, עם פריטי הזמנה שמקושרים לטבלת MATERIAL.
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Created X orders containing Y material items.`)_
 
-### Step 6 — Populate Junction Tables (WORKS_ON & REQUIRED)
+### Step 6 - Populate Junction Tables (WORKS_ON & REQUIRED)
 **Description:** מילוי טבלאות הקשרים: שיוך עובדים לוריאציות מוצר (WORKS_ON עם הקצאת שעות), וציון כמויות חומרי גלם לכל וריאציה (REQUIRED).
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Populated 'works_on' with X assignments. ✅ Populated 'required' with Y requirements.`)_
@@ -1446,8 +1446,9 @@ The Python script handles all **data population** for the integrated system. It 
 
 **[View Views.sql](./Stage%203/Views.sql)**
 
-### View 1 — `vw_supplier_orders` (Procurement Department Perspective)
+### View 1 - `vw_supplier_orders` (Procurement Department Perspective)
 **Description:** מבט זה מאחד את טבלת הספקים וטבלת הזמנות המלאי. הוא נועד להציג למנהלי הרכש תמונה מלאה ונגישה הכוללת את שם הספק, סוג הפעילות שלו (מוצר או חומר), ותאריכי וסטטוס ההזמנות — כל זאת ללא צורך לבצע JOIN בכל פעם.
+
 **GUI Module:** "Procurement Management" screen — supplier activity overview panel.
 
 ```sql
@@ -1470,7 +1471,7 @@ SELECT * FROM vw_supplier_orders LIMIT 10;
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של 10 רשומות מהמבט)_
 
-#### Query 1 on View — Total Spending per Supplier (Budget Analysis)
+#### Query 1 on View - Total Spending per Supplier (Budget Analysis)
 **Description:** מחשבת את סך ההוצאות לכל ספק, ממוינת מהגבוה לנמוך. משמשת לניתוח תקציבי ולזיהוי הספקים בעלי ההשפעה הגדולה ביותר על עלויות הרכש.
 
 ```sql
@@ -1482,7 +1483,7 @@ ORDER BY total_spent DESC;
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
 
-#### Query 2 on View — Suppliers with Open (Pending) Orders (Logistics Tracking)
+#### Query 2 on View - Suppliers with Open (Pending) Orders (Logistics Tracking)
 **Description:** מזהה ספקים שיש להם הזמנות פתוחות (Pending), כולל ספירת ההזמנות. קריטי למעקב לוגיסטי ולתיאום עם הספקים לגבי זמני אספקה.
 
 ```sql
@@ -1494,7 +1495,7 @@ GROUP BY supplier_name;
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
 
-### View 2 — `vw_production_team` (Clothing Design & Production Perspective)
+### View 2 - `vw_production_team` (Clothing Design & Production Perspective)
 **Description:** מבט זה מספק ניתוח מעמיק של תהליך הייצור הפנימי. הוא משלב את טבלת העובדים, הקשר שלהם למשימות (`WORKS_ON`), והמוצרים המיוצרים ממותג Nova. המבט מאפשר למנהלי הייצור לראות אילו עובדים מושקעים בייצור ובהקצאת השעות לכל וריאציה ספציפית.
 **GUI Module:** "Production Planning" screen — employee workload allocation per product variant.
 
@@ -1518,7 +1519,7 @@ WHERE p.p_brand = 'Nova';
 SELECT * FROM vw_production_team LIMIT 10;
 ```
 
-#### Query 1 on View — Workload Analysis per Employee (HR Planning)
+#### Query 1 on View - Workload Analysis per Employee (HR Planning)
 **Description:** מחשבת את סך שעות הייצור שהוקצו לכל עובד, ממוינת מהגבוה לנמוך. מאפשרת לזהות עובדים עמוסים ולאזן את עומסי העבודה.
 
 ```sql
@@ -1528,7 +1529,7 @@ GROUP BY employee_name
 ORDER BY total_production_hours DESC;
 ```
 
-#### Query 2 on View — Team Size per Product & Color (Group Efficiency Check)
+#### Query 2 on View - Team Size per Product & Color (Group Efficiency Check)
 **Description:** מציגה כמה עובדים מוקצים לכל שילוב של מוצר וצבע. מאפשרת לזהות אם יש וריאציות עם צוות גדול מדי או קטן מדי — ולנהל את הייצור ביעילות.
 
 ```sql
@@ -1539,7 +1540,7 @@ ORDER BY team_size DESC;
 ```
 
 
-### View 3 — `vw_warehouse_stock` (Logistics & Inventory Perspective)
+### View 3 - `vw_warehouse_stock` (Logistics & Inventory Perspective)
 **Description:** מבט לוגיסטי המשלב את המחסנים, המוצרים והווריאציות. הוא מעניק למנהלים תמונת מצב של המלאי הקיים, המיקום הפיזי של המוצרים, מי המנהל האחראי על המחסן, ומהן כמויות המלאי בפועל — תוך שילוב נתונים משני האגפים.
 **GUI Module:** "Warehouse Dashboard" screen — physical stock status per location.
 
@@ -1564,7 +1565,7 @@ SELECT * FROM vw_warehouse_stock LIMIT 10;
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של 10 רשומות מהמבט)_
 
-#### Query 1 on View — Stock Report for Seattle (Available Inventory)
+#### Query 1 on View - Stock Report for Seattle (Available Inventory)
 **Description:** שליפת כל הווריאציות של מוצרי Nova במחסן סיאטל, ממוינות לפי כמות מלאי עולה. מאפשרת לזהות במהירות פריטים בסכנת מחסור בנקודת חלוקה ספציפית.
 
 ```sql
@@ -1576,7 +1577,7 @@ ORDER BY quantity_on_hand ASC;
 
 > 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
 
-#### Query 2 on View — Total Stock Volume per Warehouse (Logistics Load Summary)
+#### Query 2 on View - Total Stock Volume per Warehouse (Logistics Load Summary)
 **Description:** מחשבת את סך הפריטים המאוחסנים בכל מחסן, ממוינת מהעמוס ביותר לפחות עמוס. מסייעת לזהות עומסים לוגיסטיים ולתכנן העברות מלאי בין מחסנים.
 
 ```sql
