@@ -1309,7 +1309,7 @@ DROP TABLE IF EXISTS model;
 DROP TABLE IF EXISTS collection;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של הרצת פקודות DROP)_
+<img width="1326" height="777" alt="image" src="https://github.com/user-attachments/assets/91cfa748-398a-42cd-9e64-993b4b908afd" />
 
 ### Step 1 - Extend Existing Tables (ALTER TABLE)
 ```sql
@@ -1328,7 +1328,7 @@ ADD COLUMN rating NUMERIC(2),
 ADD COLUMN type   VARCHAR(50);
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של ביצוע ALTER TABLE על PRODUCTS, PRODUCT_VARIANTS, SUPPLIERS)_
+<img width="1329" height="772" alt="image" src="https://github.com/user-attachments/assets/158a8b29-f4fc-412a-a36b-b4bf36584111" />
 
 ### Step 2 - Standardize Column Names in MATERIAL
 ```sql
@@ -1337,7 +1337,7 @@ ALTER TABLE MATERIAL RENAME COLUMN material_id   TO m_id;
 ALTER TABLE MATERIAL RENAME COLUMN material_name TO m_name;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של RENAME COLUMN בטבלת MATERIAL)_
+<img width="1310" height="796" alt="image" src="https://github.com/user-attachments/assets/2f6fc2fa-36db-4687-9319-15f9dbcd3bac" />
 
 ### Step 3 - Standardize Column Names in EMPLOYEE
 ```sql
@@ -1352,7 +1352,7 @@ ALTER TABLE EMPLOYEE DROP COLUMN first_name;
 ALTER TABLE EMPLOYEE DROP COLUMN last_name;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של הטבלה אחרי שינוי השמות ב-EMPLOYEE)_
+<img width="1344" height="797" alt="image" src="https://github.com/user-attachments/assets/05259d54-822c-4bb6-a214-62e6a4491e14" />
 
 ### Step 4 - Add Foreign Key: ORDER_ITEMS → MATERIAL
 ```sql
@@ -1365,7 +1365,7 @@ ADD CONSTRAINT fk_order_material
     FOREIGN KEY (m_id) REFERENCES MATERIAL(m_id) ON DELETE SET NULL;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של הוספת העמודה והאילוץ ב-ORDER_ITEMS)_
+<img width="1329" height="809" alt="image" src="https://github.com/user-attachments/assets/8b3b5ef9-0ebd-4663-b82a-0a5f54420537" />
 
 ### Step 5 - Update Brand Constraint to Include Nova
 ```sql
@@ -1377,7 +1377,7 @@ ADD CONSTRAINT products_p_brand_check
 CHECK (p_brand IN ('Zara', 'Nike', 'Levi s', 'Adidas', 'H&M', 'Gucci', 'Prada', 'Uniqlo', 'Diesel', 'Gap', 'Nova'));
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של עדכון האילוץ)_
+<img width="1329" height="820" alt="image" src="https://github.com/user-attachments/assets/62e65ff4-6750-42f3-81ae-d0ebf2a784fe" />
 
 ### Step 6 - Create New Junction Tables
 ```sql
@@ -1400,7 +1400,7 @@ CREATE TABLE REQUIRED (
 );
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של יצירת הטבלאות WORKS_ON ו-REQUIRED)_
+<img width="1356" height="833" alt="image" src="https://github.com/user-attachments/assets/5fe2c876-5c7e-4dc9-9009-a262fbd0b5a5" />
 
 
 
