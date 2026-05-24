@@ -1293,10 +1293,11 @@ The following decisions were made during the integration process:
 
 ## Integration SQL Commands
 
+**[View Integrate.sql](./Stage%203/Integrate.sql)**
+
 All integration changes were made using `ALTER TABLE` and `CREATE TABLE` commands on the **existing** tables. 
 
 No table was dropped and recreated from scratch.
-**[View Integrate.sql](./Stage%203/Integrate.sql)**
 
 ### Step 0 - Drop Redundant Tables from the Other Department
 ```sql
@@ -1439,9 +1440,9 @@ It runs **after** `Integrate.sql` has been applied.
 **[View Views.sql](./Stage%203/Views.sql)**
 
 ### View 1 - `vw_supplier_orders` (Procurement Department Perspective)
-**Description:** מבט זה מאחד את טבלת הספקים וטבלת הזמנות המלאי. הוא נועד להציג למנהלי הרכש תמונה מלאה ונגישה הכוללת את שם הספק, סוג הפעילות שלו (מוצר או חומר), ותאריכי וסטטוס ההזמנות — כל זאת ללא צורך לבצע JOIN בכל פעם.
+**Description:** מבט זה מאחד את טבלת הספקים וטבלת הזמנות המלאי. הוא נועד להציג למנהלי הרכש תמונה מלאה ונגישה הכוללת את שם הספק, סוג הפעילות שלו (מוצר או חומר), ותאריכי וסטטוס ההזמנות - כל זאת ללא צורך לבצע JOIN בכל פעם.
 
-**GUI Module:** "Procurement Management" screen — supplier activity overview panel.
+**GUI Module:** "Procurement Management" screen - supplier activity overview panel.
 
 ```sql
 CREATE VIEW vw_supplier_orders AS
@@ -1463,7 +1464,7 @@ JOIN STOCK_ORDERS so ON s.s_id = so.s_id;
 SELECT * FROM vw_supplier_orders LIMIT 10;
 ```
 
-<img width="1083" height="597" alt="image" src="https://github.com/user-attachments/assets/747d266d-9451-4816-bb5a-7aa6faa28736" />
+<img width="1078" height="639" alt="image" src="https://github.com/user-attachments/assets/f521bd44-5b49-4258-9aa1-443909c17ee6" />
 
 #### Query 1 on View - Total Spending per Supplier (Budget Analysis)
 **Description:** מחשבת את סך ההוצאות לכל ספק, ממוינת מהגבוה לנמוך. משמשת לניתוח תקציבי ולזיהוי הספקים בעלי ההשפעה הגדולה ביותר על עלויות הרכש.
@@ -1493,7 +1494,7 @@ GROUP BY supplier_name;
 ### View 2 - `vw_production_team` (Clothing Design & Production Perspective)
 **Description:** מבט זה מספק ניתוח מעמיק של תהליך הייצור הפנימי. הוא משלב את טבלת העובדים, הקשר שלהם למשימות (`WORKS_ON`), והמוצרים המיוצרים ממותג Nova. המבט מאפשר למנהלי הייצור לראות אילו עובדים מושקעים בייצור ובהקצאת השעות לכל וריאציה ספציפית.
 
-**GUI Module:** "Production Planning" screen — employee workload allocation per product variant.
+**GUI Module:** "Production Planning" screen - employee workload allocation per product variant.
 
 ```sql
 CREATE VIEW vw_production_team AS
@@ -1531,7 +1532,7 @@ ORDER BY total_production_hours DESC;
 <img width="1034" height="643" alt="image" src="https://github.com/user-attachments/assets/87bc7ef5-36bc-439c-84e3-799bb036274a" />
 
 #### Query 2 on View - Team Size per Product & Color (Group Efficiency Check)
-**Description:** מציגה כמה עובדים מוקצים לכל שילוב של מוצר וצבע. מאפשרת לזהות אם יש וריאציות עם צוות גדול מדי או קטן מדי — ולנהל את הייצור ביעילות.
+**Description:** מציגה כמה עובדים מוקצים לכל שילוב של מוצר וצבע. מאפשרת לזהות אם יש וריאציות עם צוות גדול מדי או קטן מדי - ולנהל את הייצור ביעילות.
 
 ```sql
 SELECT product_name, color, COUNT(employee_name) AS team_size
@@ -1544,8 +1545,9 @@ ORDER BY team_size DESC;
 
 
 ### View 3 - `vw_warehouse_stock` (Logistics & Inventory Perspective)
-**Description:** מבט לוגיסטי המשלב את המחסנים, המוצרים והווריאציות. הוא מעניק למנהלים תמונת מצב של המלאי הקיים, המיקום הפיזי של המוצרים, מי המנהל האחראי על המחסן, ומהן כמויות המלאי בפועל — תוך שילוב נתונים משני האגפים.
-**GUI Module:** "Warehouse Dashboard" screen — physical stock status per location.
+**Description:** מבט לוגיסטי המשלב את המחסנים, המוצרים והווריאציות. הוא מעניק למנהלים תמונת מצב של המלאי הקיים, המיקום הפיזי של המוצרים, מי המנהל האחראי על המחסן, ומהן כמויות המלאי בפועל - תוך שילוב נתונים משני האגפים.
+
+**GUI Module:** "Warehouse Dashboard" screen - physical stock status per location.
 
 ```sql
 CREATE VIEW vw_warehouse_stock AS
