@@ -49,13 +49,13 @@ GROUP BY supplier_name;
 
 CREATE VIEW vw_production_team AS
 SELECT 
-    e.first_name AS employee_name,
+    e.e_name AS employee_name,
     e.role AS employee_role,
     p.p_name AS product_name,
     v.v_color AS color,
     w.hours AS allocated_hours
 FROM EMPLOYEE e
-JOIN WORKS_ON w ON e.employee_id = w.e_id
+JOIN WORKS_ON w ON e.e_id = w.e_id
 JOIN PRODUCT_VARIANTS v ON w.v_id = v.v_id
 JOIN PRODUCTS p ON v.p_id = p.p_id
 WHERE p.p_brand = 'Nova';

@@ -4,9 +4,12 @@ import random
 import json
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
+from pathlib import Path
 
-# טעינת משתני סביבה
-load_dotenv()
+# טעינת משתני סביבה — נחפש את ה-.env בשורש הפרויקט
+load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / '.env')
+
+conn = None
 
 # ==========================================
 # קבועים והגדרות בסיס
@@ -47,26 +50,22 @@ try:
     print("Connected to database successfully! Starting unified integration...")
 
     # ==========================================
-    # שלב 1: עדכון אילוץ המותגים לאפשר את Nova
+    # שלב 1: עדכון עונה ושנה למוצרים המיובאים
     # ==========================================
-    print("\n--- Step 1: Updating brand constraints ---")
-    
-    # מחיקת האילוץ המקורי שמופיע בשגיאה, ואת האילוץ החדש שנוצר בניסיון הקודם
-    cur.execute("ALTER TABLE products DROP CONSTRAINT IF EXISTS products_p_brand_check;")
-    cur.execute("ALTER TABLE products DROP CONSTRAINT IF EXISTS check_p_brand;")
-    
-    # יצירת האילוץ המעודכן שכולל את Nova
-    cur.execute("""
-        ALTER TABLE products 
-        ADD CONSTRAINT products_p_brand_check 
-        CHECK (p_brand IN ('Zara', 'Nike', 'Levi s', 'Adidas', 'H&M', 'Gucci', 'Prada', 'Uniqlo', 'Diesel', 'Gap', 'Nova'));
-    """)
-    print("✅ Brand constraint updated.")
+    # הערה: עדכון אילוץ המותגים מבוצע ב-Integrate.sql
+    print("\n--- Step 1: Updating seasons and years for existing products ---")
 
-    # ==========================================
-    # שלב 2: עדכון עונה ושנה למוצרים המיובאים
-    # ==========================================
-    print("\n--- Step 2: Updating seasons and years for existing products ---")
+    # בדיקה שהעמודה קיימת (כלומר Integrate.sql הורץ)
+    cur.execute("""
+        SELECT column_name FROM information_schema.columns
+        WHERE table_name = 'products' AND column_name = 'season'
+    """)
+    if not cur.fetchone():
+        raise Exception(
+            "Column 'season' not found in products table.\n"
+            "Please run Integrate.sql in pgAdmin FIRST, then re-run this script."
+        )
+
     cur.execute("SELECT p_id, p_name FROM products WHERE season IS NULL OR year IS NULL")
     existing_products = cur.fetchall()
 
@@ -85,12 +84,12 @@ try:
         cur.execute("UPDATE products SET season = %s, year = %s WHERE p_id = %s", (season, year, p_id))
         update_count += 1
 
-    print(f"✅ Updated {update_count} existing products.")
+    print(f"[OK] Updated {update_count} existing products.")
 
     # ==========================================
     # שלב 3: יצירת מחסן 16 בארה"ב
     # ==========================================
-    print("\n--- Step 3: Creating Warehouse 16 ---")
+    print("\n--- Step 2: Creating Warehouse 16 ---")
     cur.execute("SELECT w_id FROM warehouses WHERE w_id = 16")
     if not cur.fetchone():
         cur.execute(
@@ -98,14 +97,14 @@ try:
                VALUES (%s, %s, %s, %s, %s)""",
             (16, 5000, 'Seattle', '206-555-0199', 'Senior Manager - Liam Carter')
         )
-        print("✅ Warehouse 16 (Seattle) created successfully.")
+        print("[OK] Warehouse 16 (Seattle) created successfully.")
     else:
-        print("ℹ️ Warehouse 16 already exists.")
+        print("[INFO] Warehouse 16 already exists.")
 
     # ==========================================
     # שלב 4: יצירת מוצרי Nova ושיבוצם במחסן 16
     # ==========================================
-    print("\n--- Step 4: Generating 'Nova' products directly into Warehouse 16 ---")
+    print("\n--- Step 3: Generating 'Nova' products directly into Warehouse 16 ---")
     cur.execute("SELECT c_id FROM category WHERE c_name ILIKE '%bag%' LIMIT 1")
     cat_result = cur.fetchone()
     bag_c_id = cat_result[0] if cat_result else 14
@@ -149,12 +148,12 @@ try:
             
         next_p_id += 1
 
-    print(f"✅ Created {len(UNIQUE_BAG_NAMES)} unique 'Nova' bags with {variants_created} variants.")
+    print(f"[OK] Created {len(UNIQUE_BAG_NAMES)} unique 'Nova' bags with {variants_created} variants.")
 
     # ==========================================
     # שלב 5: עדכון טבלת ספקים
     # ==========================================
-    print("\n--- Step 5: Updating Suppliers ---")
+    print("\n--- Step 4: Updating Suppliers ---")
     cur.execute("""
         UPDATE suppliers 
         SET rating = FLOOR(RANDOM() * 5) + 1, 
@@ -165,19 +164,19 @@ try:
         SET type = 'MATERIAL' 
         WHERE s_id IN (901, 902, 903, 904)
     """)
-    print("✅ Suppliers updated (Types and random ratings).")
+    print("[OK] Suppliers updated (Types and random ratings).")
 
     # ==========================================
     # שלב 6: יצירת הזמנות רכש לחומרי גלם
     # ==========================================
-    print("\n--- Step 6: Generating Material Orders ---")
+    print("\n--- Step 5: Generating Material Orders ---")
     cur.execute("SELECT COALESCE(MAX(order_id), 0) FROM stock_orders")
     next_order_id = cur.fetchone()[0] + 1
 
     cur.execute("SELECT COALESCE(MAX(item_id), 0) FROM order_items")
     next_item_id = cur.fetchone()[0] + 1
 
-    cur.execute("SELECT m_id, material_name FROM material")
+    cur.execute("SELECT m_id, m_name FROM material")
     materials_by_type = {}
     for m_id, m_name in cur.fetchall():
         materials_by_type.setdefault(m_name, []).append(m_id)
@@ -227,17 +226,17 @@ try:
         next_order_id += 1
         orders_created += 1
 
-    print(f"✅ Created {orders_created} new orders containing {items_created} material items.")
+    print(f"[OK] Created {orders_created} new orders containing {items_created} material items.")
 
     # ==========================================
     # שלב 7: מילוי טבלאות קשרים (Works_on, Required_materials)
     # ==========================================
-    print("\n--- Step 7: Populating Junction Tables ---")
+    print("\n--- Step 6: Populating Junction Tables ---")
     cur.execute("SELECT v_id, work_time FROM product_variants WHERE work_time IS NOT NULL")
     in_house_variants = cur.fetchall()
 
     if in_house_variants:
-        cur.execute("SELECT employee_id FROM employee")
+        cur.execute("SELECT e_id FROM employee")
         all_employees = [row[0] for row in cur.fetchall()]
 
         cur.execute("SELECT m_id FROM material")
@@ -270,18 +269,18 @@ try:
                 )
                 required_materials_count += 1
 
-        print(f"✅ Populated 'works_on' with {works_on_count} assignments.")
-        print(f"✅ Populated 'required' with {required_materials_count} requirements.")
+        print(f"[OK] Populated 'works_on' with {works_on_count} assignments.")
+        print(f"[OK] Populated 'required' with {required_materials_count} requirements.")
 
     # ביצוע סופי של השמירה
     conn.commit()
-    print("\n🎉 All scripts executed and unified successfully!")
+    print("\n[DONE] All scripts executed and unified successfully!")
 
 except Exception as e:
-    print(f"❌ Error occurred: {e}")
+    print("[ERROR] Error occurred:", e)
     if conn:
         conn.rollback()
-        print("🔄 Changes rolled back to protect the database.")
+        print("[ROLLBACK] Changes rolled back to protect the database.")
 finally:
     if conn:
         cur.close()

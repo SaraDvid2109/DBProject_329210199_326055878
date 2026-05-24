@@ -1209,8 +1209,9 @@ ORDER BY tablename, indexname;
 
 | File | Description |
 |:-----|:------------|
-| **[Integrate.sql](./Stage%203/Integrate.sql)** | ALTER TABLE commands + new junction tables for integration |
+| **[Integrate.sql](./Stage%203/Integrate.sql)** | ALTER TABLE + column renames + brand constraint + new junction tables |
 | **[Views.sql](./Stage%203/Views.sql)** | 3 views + 2 queries per view |
+| **[script.py](./Stage%203/script.py)** | Python script for data population (Nova products, material orders, junction tables) |
 | **[backup3.sql](./Stage%203/backup3.sql)** | Full database backup after Stage 3 changes |
 | **[DSD — Other Dept.](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_1.png)** | DSD of the received (Clothing Design) department |
 | **[ERD — Other Dept.](./Stage%203/ERDAndDSTFiles/clothing_design_ERD.png)** | ERD reconstructed via reverse engineering |
@@ -1220,7 +1221,18 @@ ORDER BY tablename, indexname;
 
 ## The Other Department — Reverse Engineering
 
-We received a backup from the **Clothing Design & Production** department. Using the backup, we reconstructed the DSD and then produced the ERD via reverse engineering.
+We received a backup from the **Clothing Design & Production** department.
+The reverse engineering process was carried out in two stages: first rebuilding the DSD from the backup, then reconstructing the ERD from the DSD.
+
+### Stage A — From Backup to DSD
+
+Using the received `.sql` backup file, we restored the database and extracted the schema. The steps were:
+
+1. **Restore the backup** using pgAdmin's Restore tool (or `psql` command) into a new local database.
+2. **Extract table definitions** — Run `\d <table_name>` in psql (or use pgAdmin's table properties) to see each table's columns, data types, and constraints.
+3. **Identify Primary Keys** from the `PRIMARY KEY` constraints listed in each table.
+4. **Identify Foreign Keys** from the `FOREIGN KEY ... REFERENCES` clauses — these define the connections between tables.
+5. **Draw the DSD** — Each table becomes a box; lines are drawn between boxes based on Foreign Key relationships. PK columns are underlined in the DSD.
 
 ### DSD of the Received Department
 
@@ -1229,12 +1241,12 @@ We received a backup from the **Clothing Design & Production** department. Using
 | **DSD (1)** | ![DSD Other Dept 1](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_1.png) |
 | **DSD (2)** | ![DSD Other Dept 2](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_2.png) |
 
-### Reverse Engineering Algorithm
+### Stage B — From DSD to ERD (Reverse Engineering Algorithm)
 To reconstruct the ERD from the DSD (schema), we applied the following reverse-engineering steps:
 
-1. **Identify Entities** — Each table in the DSD becomes an Entity in the ERD. The Primary Key columns become the entity's identifier attribute.
+1. **Identify Entities** — Each table in the DSD becomes an Entity in the ERD. The Primary Key columns become the entity's identifier attribute (underlined in the ERD).
 2. **Identify Attributes** — Non-key columns of each table become regular attributes of the corresponding entity.
-3. **Reconstruct Relationships from Foreign Keys** — Each Foreign Key in a table points to another table, indicating a relationship. The cardinality is inferred from whether the FK column is `NOT NULL` (mandatory) or nullable (optional), and whether it's part of the PK (weak entity or identifying relationship).
+3. **Reconstruct Relationships from Foreign Keys** — Each Foreign Key in a table points to another table, indicating a relationship. The cardinality is inferred from whether the FK column is `NOT NULL` (mandatory / total participation) or nullable (optional / partial participation), and whether it's part of the PK.
 4. **Identify Junction Tables (Many-to-Many)** — A table whose Primary Key is a composite of two (or more) Foreign Keys represents a Many-to-Many relationship and is translated to a relationship diamond with attributes (if any extra columns exist).
 5. **Handle Weak Entities** — A table whose PK includes a FK to another table and that cannot exist independently is modeled as a weak entity with a double-rectangle in the ERD.
 
@@ -1245,6 +1257,7 @@ To reconstruct the ERD from the DSD (schema), we applied the following reverse-e
 | **ERD** | ![ERD Other Dept](./Stage%203/ERDAndDSTFiles/clothing_design_ERD.png) |
 
 
+
 ## Integration Design Decisions
 
 With two ERDs in hand — our **Inventory & Procurement** system and the received **Clothing Design & Production** system — we designed a unified ERD. The following decisions were made during the integration process:
@@ -1253,11 +1266,14 @@ With two ERDs in hand — our **Inventory & Procurement** system and the receive
 |:---------|:----------|
 | **Merged `SUPPLIER`/`PRODUCT` from the other dept into our `SUPPLIERS`/`PRODUCTS`** | Both departments shared the concepts of suppliers and products. Rather than maintaining two separate tables, we extended our existing tables with the additional attributes (`rating`, `type`, `season`, `year`) to avoid redundancy. |
 | **Dropped junction tables `supplied_by`, `PRODUCT` (other dept), `model`, `collection`** | These tables were intermediate structures used only in the other department's schema. Their data and relationships were absorbed into the integrated schema. |
-| **Added `WORKS_ON` junction table** | The other department had employees working on specific product variants. We created a new `WORKS_ON` table linking `EMPLOYEE` and `PRODUCT_VARIANTS` with an `hours` attribute to represent the work allocation relationship. |
+| **Added `WORKS_ON` junction table** | The other department had employees working on specific product variants. We created a new `WORKS_ON` table linking `EMPLOYEE` and `PRODUCT_VARIANTS` with an `hours` attribute. |
 | **Added `REQUIRED` junction table** | The other department tracked which raw materials (`MATERIAL`) are required for each product variant. We created a `REQUIRED` table linking `MATERIAL` and `PRODUCT_VARIANTS` with an `amount` attribute. |
-| **Added `m_id` FK to `ORDER_ITEMS`** | To connect procurement orders to specific raw materials used in production, we added an optional `m_id` Foreign Key to `ORDER_ITEMS`, enabling traceability from an order line item to its material. |
-| **Renamed `material_id` → `m_id` in `MATERIAL`** | Standardized the primary key naming convention to align with our existing schema style (e.g., `s_id`, `p_id`, `w_id`). |
-| **Added `work_time` to `PRODUCT_VARIANTS`** | Captured the production work time per variant, bridging the manufacturing data from the other department's scope into our inventory records. |
+| **Added `m_id` FK to `ORDER_ITEMS`** | To connect procurement orders to specific raw materials used in production, enabling traceability from an order line item to its material. |
+| **Renamed `material_id` → `m_id`, `material_name` → `m_name` in `MATERIAL`** | Standardized column naming to align with our schema convention (`s_id`, `p_id`, `w_id`, etc.). |
+| **Renamed `employee_id` → `e_id`, `employee_phone` → `e_phone` in `EMPLOYEE`** | Same naming convention standardization for the Employee table. |
+| **Merged `first_name` + `last_name` → `e_name` in `EMPLOYEE`** | Unified the employee's name into a single column for simplicity, since we only display the full name. |
+| **Added `work_time` to `PRODUCT_VARIANTS`** | Captured the production work time per variant, bridging manufacturing data from the other department's scope into our inventory records. |
+| **Updated brand constraint to include `Nova`** | The new Nova brand (introduced via the other department's products) required the existing `p_brand` CHECK constraint to be updated. |
 
 ### Integrated ERD & DSD
 
@@ -1265,6 +1281,7 @@ With two ERDs in hand — our **Inventory & Procurement** system and the receive
 | :--- | :--- |
 | **Integrated ERD** | ![Integrated ERD](./Stage%203/ERDAndDSTFiles/integrated_ERD.png) |
 | **Integrated DSD** | ![Integrated DSD](./Stage%203/ERDAndDSTFiles/integrated_DSD_1.png) |
+
 
 
 ## Integration SQL Commands
@@ -1283,6 +1300,8 @@ DROP TABLE IF EXISTS model;
 DROP TABLE IF EXISTS collection;
 ```
 
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של הרצת פקודות DROP)_
+
 ### Step 1 — Extend Existing Tables (ALTER TABLE)
 ```sql
 -- Add collection-related fields to PRODUCTS
@@ -1300,11 +1319,34 @@ ADD COLUMN rating NUMERIC(2),
 ADD COLUMN type   VARCHAR(50);
 ```
 
-### Step 2 — Standardize Column Name & Add Foreign Key
-```sql
--- Rename primary key to match our naming convention
-ALTER TABLE MATERIAL RENAME COLUMN material_id TO m_id;
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של ביצוע ALTER TABLE על PRODUCTS, PRODUCT_VARIANTS, SUPPLIERS)_
 
+### Step 2 — Standardize Column Names in MATERIAL
+```sql
+-- Rename to match our naming convention
+ALTER TABLE MATERIAL RENAME COLUMN material_id   TO m_id;
+ALTER TABLE MATERIAL RENAME COLUMN material_name TO m_name;
+```
+
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של RENAME COLUMN בטבלת MATERIAL)_
+
+### Step 3 — Standardize Column Names in EMPLOYEE
+```sql
+-- Rename ID and phone
+ALTER TABLE EMPLOYEE RENAME COLUMN employee_id    TO e_id;
+ALTER TABLE EMPLOYEE RENAME COLUMN employee_phone TO e_phone;
+
+-- Merge first_name + last_name into a single e_name column
+ALTER TABLE EMPLOYEE ADD COLUMN e_name VARCHAR(100);
+UPDATE EMPLOYEE SET e_name = first_name || ' ' || last_name;
+ALTER TABLE EMPLOYEE DROP COLUMN first_name;
+ALTER TABLE EMPLOYEE DROP COLUMN last_name;
+```
+
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של הטבלה אחרי שינוי השמות ב-EMPLOYEE)_
+
+### Step 4 — Add Foreign Key: ORDER_ITEMS → MATERIAL
+```sql
 -- Link ORDER_ITEMS to MATERIAL
 ALTER TABLE ORDER_ITEMS
 ADD COLUMN m_id INTEGER;
@@ -1314,15 +1356,29 @@ ADD CONSTRAINT fk_order_material
     FOREIGN KEY (m_id) REFERENCES MATERIAL(m_id) ON DELETE SET NULL;
 ```
 
-### Step 3 — Create New Junction Tables
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של הוספת העמודה והאילוץ ב-ORDER_ITEMS)_
+
+### Step 5 — Update Brand Constraint to Include Nova
+```sql
+ALTER TABLE PRODUCTS DROP CONSTRAINT IF EXISTS products_p_brand_check;
+ALTER TABLE PRODUCTS DROP CONSTRAINT IF EXISTS check_p_brand;
+
+ALTER TABLE PRODUCTS
+ADD CONSTRAINT products_p_brand_check
+CHECK (p_brand IN ('Zara', 'Nike', 'Levi s', 'Adidas', 'H&M', 'Gucci', 'Prada', 'Uniqlo', 'Diesel', 'Gap', 'Nova'));
+```
+
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של עדכון האילוץ)_
+
+### Step 6 — Create New Junction Tables
 ```sql
 CREATE TABLE WORKS_ON (
     e_id  INTEGER,
     v_id  NUMERIC(10),
     hours NUMERIC(5,2) DEFAULT 0 CHECK (hours >= 0),
     PRIMARY KEY (e_id, v_id),
-    FOREIGN KEY (e_id) REFERENCES EMPLOYEE(employee_id) ON DELETE CASCADE,
-    FOREIGN KEY (v_id) REFERENCES PRODUCT_VARIANTS(v_id) ON DELETE CASCADE
+    FOREIGN KEY (e_id) REFERENCES EMPLOYEE(e_id)              ON DELETE CASCADE,
+    FOREIGN KEY (v_id) REFERENCES PRODUCT_VARIANTS(v_id)      ON DELETE CASCADE
 );
 
 CREATE TABLE REQUIRED (
@@ -1330,10 +1386,51 @@ CREATE TABLE REQUIRED (
     v_id   NUMERIC(10),
     amount NUMERIC(10,2) NOT NULL CHECK (amount > 0),
     PRIMARY KEY (m_id, v_id),
-    FOREIGN KEY (m_id) REFERENCES MATERIAL(m_id)         ON DELETE CASCADE,
-    FOREIGN KEY (v_id) REFERENCES PRODUCT_VARIANTS(v_id) ON DELETE CASCADE
+    FOREIGN KEY (m_id) REFERENCES MATERIAL(m_id)              ON DELETE CASCADE,
+    FOREIGN KEY (v_id) REFERENCES PRODUCT_VARIANTS(v_id)      ON DELETE CASCADE
 );
 ```
+
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של יצירת הטבלאות WORKS_ON ו-REQUIRED)_
+
+
+
+## Data Population Script
+
+**[View script.py](./Stage%203/script.py)**
+
+The Python script handles all **data population** for the integrated system. It runs **after** `Integrate.sql` has been applied.
+
+### Step 1 — Update Season & Year for Existing Products
+**Description:** עדכון שדות `season` ו-`year` לכל המוצרים הקיימים שנוספו בשלבים קודמים, לפי שם המוצר (חורף/קיץ/כל-עונה).
+
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Updated X existing products.`)_
+
+### Step 2 — Create Warehouse 16 (Seattle)
+**Description:** יצירת מחסן חדש (מחסן 16, סיאטל) שישמש לאחסון מוצרי Nova של אגף העיצוב.
+
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Warehouse 16 (Seattle) created successfully.`)_
+
+### Step 3 — Generate Nova Products & Variants
+**Description:** יצירת 15 מוצרי תיקים ממותג Nova (מוצרי האגף המשולב) עם וריאציות צבע שונות, ושיבוצם במחסן 16.
+
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Created 15 unique 'Nova' bags with X variants.`)_
+
+### Step 4 — Update Suppliers (Type & Rating)
+**Description:** עדכון כל הספקים עם `type = 'PRODUCT'` כברירת מחדל, וסימון ספקי חומרי גלם (901-904) כ-`type = 'MATERIAL'`. הוספת דירוג אקראי לכל ספק.
+
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Suppliers updated.`)_
+
+### Step 5 — Generate Material Orders
+**Description:** יצירת הזמנות רכש לחומרי גלם עבור כל סוג חומר, עם פריטי הזמנה שמקושרים לטבלת MATERIAL.
+
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Created X orders containing Y material items.`)_
+
+### Step 6 — Populate Junction Tables (WORKS_ON & REQUIRED)
+**Description:** מילוי טבלאות הקשרים: שיוך עובדים לוריאציות מוצר (WORKS_ON עם הקצאת שעות), וציון כמויות חומרי גלם לכל וריאציה (REQUIRED).
+
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Populated 'works_on' with X assignments. ✅ Populated 'required' with Y requirements.`)_
+
 
 
 ## Views & Queries
@@ -1362,6 +1459,8 @@ JOIN STOCK_ORDERS so ON s.s_id = so.s_id;
 SELECT * FROM vw_supplier_orders LIMIT 10;
 ```
 
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של 10 רשומות מהמבט)_
+
 #### Query 1 on View — Total Spending per Supplier (Budget Analysis)
 **Description:** מחשבת את סך ההוצאות לכל ספק, ממוינת מהגבוה לנמוך. משמשת לניתוח תקציבי ולזיהוי הספקים בעלי ההשפעה הגדולה ביותר על עלויות הרכש.
 
@@ -1371,6 +1470,8 @@ FROM vw_supplier_orders
 GROUP BY supplier_name
 ORDER BY total_spent DESC;
 ```
+
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
 
 #### Query 2 on View — Suppliers with Open (Pending) Orders (Logistics Tracking)
 **Description:** מזהה ספקים שיש להם הזמנות פתוחות (Pending), כולל ספירת ההזמנות. קריטי למעקב לוגיסטי ולתיאום עם הספקים לגבי זמני אספקה.
@@ -1382,6 +1483,7 @@ WHERE order_status = 'Pending'
 GROUP BY supplier_name;
 ```
 
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
 
 ### View 2 — `vw_production_team` (Clothing Design & Production Perspective)
 **Description:** מבט זה מספק ניתוח מעמיק של תהליך הייצור הפנימי. הוא משלב את טבלת העובדים, הקשר שלהם למשימות (`WORKS_ON`), והמוצרים המיוצרים ממותג Nova. המבט מאפשר למנהלי הייצור לראות אילו עובדים מושקעים בייצור ובהקצאת השעות לכל וריאציה ספציפית.
@@ -1390,13 +1492,13 @@ GROUP BY supplier_name;
 ```sql
 CREATE VIEW vw_production_team AS
 SELECT
-    e.first_name   AS employee_name,
+    e.e_name       AS employee_name,
     e.role         AS employee_role,
     p.p_name       AS product_name,
     v.v_color      AS color,
     w.hours        AS allocated_hours
 FROM EMPLOYEE e
-JOIN WORKS_ON w        ON e.employee_id = w.e_id
+JOIN WORKS_ON w        ON e.e_id = w.e_id
 JOIN PRODUCT_VARIANTS v ON w.v_id = v.v_id
 JOIN PRODUCTS p        ON v.p_id = p.p_id
 WHERE p.p_brand = 'Nova';
@@ -1451,6 +1553,8 @@ JOIN PRODUCTS p         ON v.p_id = p.p_id;
 SELECT * FROM vw_warehouse_stock LIMIT 10;
 ```
 
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של 10 רשומות מהמבט)_
+
 #### Query 1 on View — Stock Report for Seattle (Available Inventory)
 **Description:** שליפת כל הווריאציות של מוצרי Nova במחסן סיאטל, ממוינות לפי כמות מלאי עולה. מאפשרת לזהות במהירות פריטים בסכנת מחסור בנקודת חלוקה ספציפית.
 
@@ -1461,6 +1565,8 @@ WHERE location = 'Seattle' AND brand = 'Nova'
 ORDER BY quantity_on_hand ASC;
 ```
 
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
+
 #### Query 2 on View — Total Stock Volume per Warehouse (Logistics Load Summary)
 **Description:** מחשבת את סך הפריטים המאוחסנים בכל מחסן, ממוינת מהעמוס ביותר לפחות עמוס. מסייעת לזהות עומסים לוגיסטיים ולתכנן העברות מלאי בין מחסנים.
 
@@ -1470,6 +1576,8 @@ FROM vw_warehouse_stock
 GROUP BY location, manager_name
 ORDER BY total_items_stored DESC;
 ```
+
+> 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
 
 
 ## Backup
