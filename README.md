@@ -27,7 +27,7 @@
 
 - [Stage 3: Integration & Views](#stage-3-integration--views)
   - [Stage 3 Files](#stage-3-files)
-  - [The Other Department — Reverse Engineering](#the-other-department--reverse-engineering)
+  - [The Other Department - Reverse Engineering](#the-other-department--reverse-engineering)
   - [Integration Design Decisions](#integration-design-decisions)
   - [Integration SQL Commands](#integration-sql-commands)
   - [Views & Queries](#views--queries)
@@ -1213,26 +1213,31 @@ ORDER BY tablename, indexname;
 | **[Views.sql](./Stage%203/Views.sql)** | 3 views + 2 queries per view |
 | **[script.py](./Stage%203/script.py)** | Python script for data population (Nova products, material orders, junction tables) |
 | **[backup3.sql](./Stage%203/backup3.sql)** | Full database backup after Stage 3 changes |
-| **[DSD — Other Dept.](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_1.png)** | DSD of the received (Clothing Design) department |
-| **[ERD — Other Dept.](./Stage%203/ERDAndDSTFiles/clothing_design_ERD.png)** | ERD reconstructed via reverse engineering |
-| **[ERD — Integrated](./Stage%203/ERDAndDSTFiles/integrated_ERD.png)** | Combined ERD after integration |
-| **[DSD — Integrated](./Stage%203/ERDAndDSTFiles/integrated_DSD_1.png)** | Combined DSD after integration |
+| **[DSD - Other Dept.](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_1.png)** | DSD of the received (Clothing Design) department |
+| **[ERD - Other Dept.](./Stage%203/ERDAndDSTFiles/clothing_design_ERD.png)** | ERD reconstructed via reverse engineering |
+| **[ERD - Integrated](./Stage%203/ERDAndDSTFiles/integrated_ERD.png)** | Combined ERD after integration |
+| **[DSD - Integrated](./Stage%203/ERDAndDSTFiles/integrated_DSD_1.png)** | Combined DSD after integration |
 
 
-## The Other Department — Reverse Engineering
+## The Other Department - Reverse Engineering
 
 We received a backup from the **Clothing Design & Production** department.
-The reverse engineering process was carried out in two stages: first rebuilding the DSD from the backup, then reconstructing the ERD from the DSD.
 
-### Stage A — From Backup to DSD
+The reverse engineering process was carried out in two stages: 
 
-Using the received `.sql` backup file, we restored the database and extracted the schema. The steps were:
+first rebuilding the DSD from the backup, then reconstructing the ERD from the DSD.
+
+### Stage A - From Backup to DSD
+
+Using the received `.sql` backup file, we restored the database and extracted the schema. 
+
+The steps were:
 
 1. **Restore the backup** using pgAdmin's Restore tool (or `psql` command) into a new local database.
-2. **Extract table definitions** — Run `\d <table_name>` in psql (or use pgAdmin's table properties) to see each table's columns, data types, and constraints.
+2. **Extract table definitions** - Run `\d <table_name>` in psql (or use pgAdmin's table properties) to see each table's columns, data types, and constraints.
 3. **Identify Primary Keys** from the `PRIMARY KEY` constraints listed in each table.
-4. **Identify Foreign Keys** from the `FOREIGN KEY ... REFERENCES` clauses — these define the connections between tables.
-5. **Draw the DSD** — Each table becomes a box; lines are drawn between boxes based on Foreign Key relationships. PK columns are underlined in the DSD.
+4. **Identify Foreign Keys** from the `FOREIGN KEY ... REFERENCES` clauses - these define the connections between tables.
+5. **Draw the DSD** - Each table becomes a box; lines are drawn between boxes based on Foreign Key relationships. PK columns are underlined in the DSD.
 
 ### DSD of the Received Department
 
@@ -1241,14 +1246,14 @@ Using the received `.sql` backup file, we restored the database and extracted th
 | **DSD (1)** | ![DSD Other Dept 1](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_1.png) |
 | **DSD (2)** | ![DSD Other Dept 2](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_2.png) |
 
-### Stage B — From DSD to ERD (Reverse Engineering Algorithm)
+### Stage B - From DSD to ERD (Reverse Engineering Algorithm)
 To reconstruct the ERD from the DSD (schema), we applied the following reverse-engineering steps:
 
-1. **Identify Entities** — Each table in the DSD becomes an Entity in the ERD. The Primary Key columns become the entity's identifier attribute (underlined in the ERD).
-2. **Identify Attributes** — Non-key columns of each table become regular attributes of the corresponding entity.
-3. **Reconstruct Relationships from Foreign Keys** — Each Foreign Key in a table points to another table, indicating a relationship. The cardinality is inferred from whether the FK column is `NOT NULL` (mandatory / total participation) or nullable (optional / partial participation), and whether it's part of the PK.
-4. **Identify Junction Tables (Many-to-Many)** — A table whose Primary Key is a composite of two (or more) Foreign Keys represents a Many-to-Many relationship and is translated to a relationship diamond with attributes (if any extra columns exist).
-5. **Handle Weak Entities** — A table whose PK includes a FK to another table and that cannot exist independently is modeled as a weak entity with a double-rectangle in the ERD.
+1. **Identify Entities** - Each table in the DSD becomes an Entity in the ERD. The Primary Key columns become the entity's identifier attribute (underlined in the ERD).
+2. **Identify Attributes** - Non-key columns of each table become regular attributes of the corresponding entity.
+3. **Reconstruct Relationships from Foreign Keys** - Each Foreign Key in a table points to another table, indicating a relationship. The cardinality is inferred from whether the FK column is `NOT NULL` (mandatory / total participation) or nullable (optional / partial participation), and whether it's part of the PK.
+4. **Identify Junction Tables (Many-to-Many)** - A table whose Primary Key is a composite of two (or more) Foreign Keys represents a Many-to-Many relationship and is translated to a relationship diamond with attributes (if any extra columns exist).
+5. **Handle Weak Entities** - A table whose PK includes a FK to another table and that cannot exist independently is modeled as a weak entity with a double-rectangle in the ERD.
 
 ### ERD of the Received Department
 
@@ -1260,7 +1265,9 @@ To reconstruct the ERD from the DSD (schema), we applied the following reverse-e
 
 ## Integration Design Decisions
 
-With two ERDs in hand — our **Inventory & Procurement** system and the received **Clothing Design & Production** system — we designed a unified ERD. The following decisions were made during the integration process:
+With two ERDs in hand - our **Inventory & Procurement** system and the received **Clothing Design & Production** system - we designed a unified ERD. 
+
+The following decisions were made during the integration process:
 
 | Decision | Rationale |
 |:---------|:----------|
@@ -1286,10 +1293,12 @@ With two ERDs in hand — our **Inventory & Procurement** system and the receive
 
 ## Integration SQL Commands
 
-All integration changes were made using `ALTER TABLE` and `CREATE TABLE` commands on the **existing** tables. No table was dropped and recreated from scratch.
+All integration changes were made using `ALTER TABLE` and `CREATE TABLE` commands on the **existing** tables. 
+
+No table was dropped and recreated from scratch.
 **[View Integrate.sql](./Stage%203/Integrate.sql)**
 
-### Step 0 — Drop Redundant Tables from the Other Department
+### Step 0 - Drop Redundant Tables from the Other Department
 ```sql
 DROP TABLE IF EXISTS required;
 DROP TABLE IF EXISTS works_on;
