@@ -1418,27 +1418,19 @@ It runs **after** `Integrate.sql` has been applied.
 ### Step 2 - Create Warehouse 16 (Seattle)
 **Description:** יצירת מחסן חדש (מחסן 16, סיאטל) שישמש לאחסון מוצרי Nova של אגף העיצוב.
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Warehouse 16 (Seattle) created successfully.`)_
-
 ### Step 3 - Generate Nova Products & Variants
 **Description:** יצירת 15 מוצרי תיקים ממותג Nova (מוצרי האגף המשולב) עם וריאציות צבע שונות, ושיבוצם במחסן 16.
-
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Created 15 unique 'Nova' bags with X variants.`)_
 
 ### Step 4 - Update Suppliers (Type & Rating)
 **Description:** עדכון כל הספקים עם `type = 'PRODUCT'` כברירת מחדל, וסימון ספקי חומרי גלם (901-904) כ-`type = 'MATERIAL'`. הוספת דירוג אקראי לכל ספק.
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Suppliers updated.`)_
-
 ### Step 5 - Generate Material Orders
 **Description:** יצירת הזמנות רכש לחומרי גלם עבור כל סוג חומר, עם פריטי הזמנה שמקושרים לטבלת MATERIAL.
-
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Created X orders containing Y material items.`)_
 
 ### Step 6 - Populate Junction Tables (WORKS_ON & REQUIRED)
 **Description:** מילוי טבלאות הקשרים: שיוך עובדים לוריאציות מוצר (WORKS_ON עם הקצאת שעות), וציון כמויות חומרי גלם לכל וריאציה (REQUIRED).
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Populated 'works_on' with X assignments. ✅ Populated 'required' with Y requirements.`)_
+<img width="855" height="857" alt="image" src="https://github.com/user-attachments/assets/dc7479d2-cef9-47ae-a01b-e6d5813cb597" />
 
 
 
@@ -1464,12 +1456,14 @@ FROM SUPPLIERS s
 JOIN STOCK_ORDERS so ON s.s_id = so.s_id;
 ```
 
+<img width="1319" height="816" alt="image" src="https://github.com/user-attachments/assets/9c0a589d-1875-45b0-9ef3-1735570d6018" />
+
 **Sample Data (`SELECT * FROM vw_supplier_orders LIMIT 10;`):**
 ```sql
 SELECT * FROM vw_supplier_orders LIMIT 10;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של 10 רשומות מהמבט)_
+<img width="1083" height="597" alt="image" src="https://github.com/user-attachments/assets/747d266d-9451-4816-bb5a-7aa6faa28736" />
 
 #### Query 1 on View - Total Spending per Supplier (Budget Analysis)
 **Description:** מחשבת את סך ההוצאות לכל ספק, ממוינת מהגבוה לנמוך. משמשת לניתוח תקציבי ולזיהוי הספקים בעלי ההשפעה הגדולה ביותר על עלויות הרכש.
@@ -1481,7 +1475,7 @@ GROUP BY supplier_name
 ORDER BY total_spent DESC;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
+<img width="1335" height="773" alt="image" src="https://github.com/user-attachments/assets/75a459fc-4c8e-4102-837d-76c5c02b72e1" />
 
 #### Query 2 on View - Suppliers with Open (Pending) Orders (Logistics Tracking)
 **Description:** מזהה ספקים שיש להם הזמנות פתוחות (Pending), כולל ספירת ההזמנות. קריטי למעקב לוגיסטי ולתיאום עם הספקים לגבי זמני אספקה.
@@ -1493,10 +1487,12 @@ WHERE order_status = 'Pending'
 GROUP BY supplier_name;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
+<img width="1322" height="830" alt="image" src="https://github.com/user-attachments/assets/415e0ceb-e482-420e-b9ba-61e276744683" />
+
 
 ### View 2 - `vw_production_team` (Clothing Design & Production Perspective)
 **Description:** מבט זה מספק ניתוח מעמיק של תהליך הייצור הפנימי. הוא משלב את טבלת העובדים, הקשר שלהם למשימות (`WORKS_ON`), והמוצרים המיוצרים ממותג Nova. המבט מאפשר למנהלי הייצור לראות אילו עובדים מושקעים בייצור ובהקצאת השעות לכל וריאציה ספציפית.
+
 **GUI Module:** "Production Planning" screen — employee workload allocation per product variant.
 
 ```sql
@@ -1514,10 +1510,13 @@ JOIN PRODUCTS p        ON v.p_id = p.p_id
 WHERE p.p_brand = 'Nova';
 ```
 
+<img width="1351" height="826" alt="image" src="https://github.com/user-attachments/assets/a720e04f-4674-4bf7-a690-6c484b54109b" />
+
 **Sample Data (`SELECT * FROM vw_production_team LIMIT 10;`):**
 ```sql
 SELECT * FROM vw_production_team LIMIT 10;
 ```
+<img width="1003" height="603" alt="image" src="https://github.com/user-attachments/assets/835c7052-2cd3-4193-97ca-ccb7da65fcf9" />
 
 #### Query 1 on View - Workload Analysis per Employee (HR Planning)
 **Description:** מחשבת את סך שעות הייצור שהוקצו לכל עובד, ממוינת מהגבוה לנמוך. מאפשרת לזהות עובדים עמוסים ולאזן את עומסי העבודה.
@@ -1529,6 +1528,8 @@ GROUP BY employee_name
 ORDER BY total_production_hours DESC;
 ```
 
+<img width="1034" height="643" alt="image" src="https://github.com/user-attachments/assets/87bc7ef5-36bc-439c-84e3-799bb036274a" />
+
 #### Query 2 on View - Team Size per Product & Color (Group Efficiency Check)
 **Description:** מציגה כמה עובדים מוקצים לכל שילוב של מוצר וצבע. מאפשרת לזהות אם יש וריאציות עם צוות גדול מדי או קטן מדי — ולנהל את הייצור ביעילות.
 
@@ -1538,6 +1539,8 @@ FROM vw_production_team
 GROUP BY product_name, color
 ORDER BY team_size DESC;
 ```
+
+<img width="989" height="637" alt="image" src="https://github.com/user-attachments/assets/1377f140-cc49-492a-86c8-611e7e906e5d" />
 
 
 ### View 3 - `vw_warehouse_stock` (Logistics & Inventory Perspective)
@@ -1558,12 +1561,14 @@ JOIN PRODUCT_VARIANTS v ON wh.w_id = v.w_id
 JOIN PRODUCTS p         ON v.p_id = p.p_id;
 ```
 
+<img width="1330" height="818" alt="image" src="https://github.com/user-attachments/assets/3258c27b-5bb3-4cda-a1e0-974e2c44c55f" />
+
 **Sample Data (`SELECT * FROM vw_warehouse_stock LIMIT 10;`):**
 ```sql
 SELECT * FROM vw_warehouse_stock LIMIT 10;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של 10 רשומות מהמבט)_
+<img width="1334" height="758" alt="image" src="https://github.com/user-attachments/assets/270fbbe5-f763-48ab-9bf2-dd9dea2b4000" />
 
 #### Query 1 on View - Stock Report for Seattle (Available Inventory)
 **Description:** שליפת כל הווריאציות של מוצרי Nova במחסן סיאטל, ממוינות לפי כמות מלאי עולה. מאפשרת לזהות במהירות פריטים בסכנת מחסור בנקודת חלוקה ספציפית.
@@ -1575,7 +1580,7 @@ WHERE location = 'Seattle' AND brand = 'Nova'
 ORDER BY quantity_on_hand ASC;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
+<img width="1033" height="634" alt="image" src="https://github.com/user-attachments/assets/50a83262-70b9-46fb-9665-41b1c94fb8c0" />
 
 #### Query 2 on View - Total Stock Volume per Warehouse (Logistics Load Summary)
 **Description:** מחשבת את סך הפריטים המאוחסנים בכל מחסן, ממוינת מהעמוס ביותר לפחות עמוס. מסייעת לזהות עומסים לוגיסטיים ולתכנן העברות מלאי בין מחסנים.
@@ -1587,7 +1592,7 @@ GROUP BY location, manager_name
 ORDER BY total_items_stored DESC;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
+<img width="1036" height="643" alt="image" src="https://github.com/user-attachments/assets/5a257433-8c95-4f4e-9113-bfa4ac1ce624" />
 
 
 ## Backup
