@@ -27,7 +27,7 @@
 
 - [Stage 3: Integration & Views](#stage-3-integration--views)
   - [Stage 3 Files](#stage-3-files)
-  - [The Other Department — Reverse Engineering](#the-other-department--reverse-engineering)
+  - [The Other Department - Reverse Engineering](#the-other-department--reverse-engineering)
   - [Integration Design Decisions](#integration-design-decisions)
   - [Integration SQL Commands](#integration-sql-commands)
   - [Views & Queries](#views--queries)
@@ -1213,26 +1213,31 @@ ORDER BY tablename, indexname;
 | **[Views.sql](./Stage%203/Views.sql)** | 3 views + 2 queries per view |
 | **[script.py](./Stage%203/script.py)** | Python script for data population (Nova products, material orders, junction tables) |
 | **[backup3.sql](./Stage%203/backup3.sql)** | Full database backup after Stage 3 changes |
-| **[DSD — Other Dept.](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_1.png)** | DSD of the received (Clothing Design) department |
-| **[ERD — Other Dept.](./Stage%203/ERDAndDSTFiles/clothing_design_ERD.png)** | ERD reconstructed via reverse engineering |
-| **[ERD — Integrated](./Stage%203/ERDAndDSTFiles/integrated_ERD.png)** | Combined ERD after integration |
-| **[DSD — Integrated](./Stage%203/ERDAndDSTFiles/integrated_DSD_1.png)** | Combined DSD after integration |
+| **[DSD - Other Dept.](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_1.png)** | DSD of the received (Clothing Design) department |
+| **[ERD - Other Dept.](./Stage%203/ERDAndDSTFiles/clothing_design_ERD.png)** | ERD reconstructed via reverse engineering |
+| **[ERD - Integrated](./Stage%203/ERDAndDSTFiles/integrated_ERD.png)** | Combined ERD after integration |
+| **[DSD - Integrated](./Stage%203/ERDAndDSTFiles/integrated_DSD_1.png)** | Combined DSD after integration |
 
 
-## The Other Department — Reverse Engineering
+## The Other Department - Reverse Engineering
 
 We received a backup from the **Clothing Design & Production** department.
-The reverse engineering process was carried out in two stages: first rebuilding the DSD from the backup, then reconstructing the ERD from the DSD.
 
-### Stage A — From Backup to DSD
+The reverse engineering process was carried out in two stages: 
 
-Using the received `.sql` backup file, we restored the database and extracted the schema. The steps were:
+first rebuilding the DSD from the backup, then reconstructing the ERD from the DSD.
+
+### Stage A - From Backup to DSD
+
+Using the received `.sql` backup file, we restored the database and extracted the schema. 
+
+The steps were:
 
 1. **Restore the backup** using pgAdmin's Restore tool (or `psql` command) into a new local database.
-2. **Extract table definitions** — Run `\d <table_name>` in psql (or use pgAdmin's table properties) to see each table's columns, data types, and constraints.
+2. **Extract table definitions** - Run `\d <table_name>` in psql (or use pgAdmin's table properties) to see each table's columns, data types, and constraints.
 3. **Identify Primary Keys** from the `PRIMARY KEY` constraints listed in each table.
-4. **Identify Foreign Keys** from the `FOREIGN KEY ... REFERENCES` clauses — these define the connections between tables.
-5. **Draw the DSD** — Each table becomes a box; lines are drawn between boxes based on Foreign Key relationships. PK columns are underlined in the DSD.
+4. **Identify Foreign Keys** from the `FOREIGN KEY ... REFERENCES` clauses - these define the connections between tables.
+5. **Draw the DSD** - Each table becomes a box; lines are drawn between boxes based on Foreign Key relationships. PK columns are underlined in the DSD.
 
 ### DSD of the Received Department
 
@@ -1241,14 +1246,14 @@ Using the received `.sql` backup file, we restored the database and extracted th
 | **DSD (1)** | ![DSD Other Dept 1](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_1.png) |
 | **DSD (2)** | ![DSD Other Dept 2](./Stage%203/ERDAndDSTFiles/clothing_design_DSD_2.png) |
 
-### Stage B — From DSD to ERD (Reverse Engineering Algorithm)
+### Stage B - From DSD to ERD (Reverse Engineering Algorithm)
 To reconstruct the ERD from the DSD (schema), we applied the following reverse-engineering steps:
 
-1. **Identify Entities** — Each table in the DSD becomes an Entity in the ERD. The Primary Key columns become the entity's identifier attribute (underlined in the ERD).
-2. **Identify Attributes** — Non-key columns of each table become regular attributes of the corresponding entity.
-3. **Reconstruct Relationships from Foreign Keys** — Each Foreign Key in a table points to another table, indicating a relationship. The cardinality is inferred from whether the FK column is `NOT NULL` (mandatory / total participation) or nullable (optional / partial participation), and whether it's part of the PK.
-4. **Identify Junction Tables (Many-to-Many)** — A table whose Primary Key is a composite of two (or more) Foreign Keys represents a Many-to-Many relationship and is translated to a relationship diamond with attributes (if any extra columns exist).
-5. **Handle Weak Entities** — A table whose PK includes a FK to another table and that cannot exist independently is modeled as a weak entity with a double-rectangle in the ERD.
+1. **Identify Entities** - Each table in the DSD becomes an Entity in the ERD. The Primary Key columns become the entity's identifier attribute (underlined in the ERD).
+2. **Identify Attributes** - Non-key columns of each table become regular attributes of the corresponding entity.
+3. **Reconstruct Relationships from Foreign Keys** - Each Foreign Key in a table points to another table, indicating a relationship. The cardinality is inferred from whether the FK column is `NOT NULL` (mandatory / total participation) or nullable (optional / partial participation), and whether it's part of the PK.
+4. **Identify Junction Tables (Many-to-Many)** - A table whose Primary Key is a composite of two (or more) Foreign Keys represents a Many-to-Many relationship and is translated to a relationship diamond with attributes (if any extra columns exist).
+5. **Handle Weak Entities** - A table whose PK includes a FK to another table and that cannot exist independently is modeled as a weak entity with a double-rectangle in the ERD.
 
 ### ERD of the Received Department
 
@@ -1260,7 +1265,9 @@ To reconstruct the ERD from the DSD (schema), we applied the following reverse-e
 
 ## Integration Design Decisions
 
-With two ERDs in hand — our **Inventory & Procurement** system and the received **Clothing Design & Production** system — we designed a unified ERD. The following decisions were made during the integration process:
+With two ERDs in hand - our **Inventory & Procurement** system and the received **Clothing Design & Production** system - we designed a unified ERD. 
+
+The following decisions were made during the integration process:
 
 | Decision | Rationale |
 |:---------|:----------|
@@ -1286,10 +1293,13 @@ With two ERDs in hand — our **Inventory & Procurement** system and the receive
 
 ## Integration SQL Commands
 
-All integration changes were made using `ALTER TABLE` and `CREATE TABLE` commands on the **existing** tables. No table was dropped and recreated from scratch.
 **[View Integrate.sql](./Stage%203/Integrate.sql)**
 
-### Step 0 — Drop Redundant Tables from the Other Department
+All integration changes were made using `ALTER TABLE` and `CREATE TABLE` commands on the **existing** tables. 
+
+No table was dropped and recreated from scratch.
+
+### Step 0 - Drop Redundant Tables from the Other Department
 ```sql
 DROP TABLE IF EXISTS required;
 DROP TABLE IF EXISTS works_on;
@@ -1300,9 +1310,9 @@ DROP TABLE IF EXISTS model;
 DROP TABLE IF EXISTS collection;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של הרצת פקודות DROP)_
+<img width="1326" height="777" alt="image" src="https://github.com/user-attachments/assets/91cfa748-398a-42cd-9e64-993b4b908afd" />
 
-### Step 1 — Extend Existing Tables (ALTER TABLE)
+### Step 1 - Extend Existing Tables (ALTER TABLE)
 ```sql
 -- Add collection-related fields to PRODUCTS
 ALTER TABLE PRODUCTS
@@ -1319,18 +1329,18 @@ ADD COLUMN rating NUMERIC(2),
 ADD COLUMN type   VARCHAR(50);
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של ביצוע ALTER TABLE על PRODUCTS, PRODUCT_VARIANTS, SUPPLIERS)_
+<img width="1329" height="772" alt="image" src="https://github.com/user-attachments/assets/158a8b29-f4fc-412a-a36b-b4bf36584111" />
 
-### Step 2 — Standardize Column Names in MATERIAL
+### Step 2 - Standardize Column Names in MATERIAL
 ```sql
 -- Rename to match our naming convention
 ALTER TABLE MATERIAL RENAME COLUMN material_id   TO m_id;
 ALTER TABLE MATERIAL RENAME COLUMN material_name TO m_name;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של RENAME COLUMN בטבלת MATERIAL)_
+<img width="1310" height="796" alt="image" src="https://github.com/user-attachments/assets/2f6fc2fa-36db-4687-9319-15f9dbcd3bac" />
 
-### Step 3 — Standardize Column Names in EMPLOYEE
+### Step 3 - Standardize Column Names in EMPLOYEE
 ```sql
 -- Rename ID and phone
 ALTER TABLE EMPLOYEE RENAME COLUMN employee_id    TO e_id;
@@ -1343,9 +1353,9 @@ ALTER TABLE EMPLOYEE DROP COLUMN first_name;
 ALTER TABLE EMPLOYEE DROP COLUMN last_name;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של הטבלה אחרי שינוי השמות ב-EMPLOYEE)_
+<img width="1344" height="797" alt="image" src="https://github.com/user-attachments/assets/05259d54-822c-4bb6-a214-62e6a4491e14" />
 
-### Step 4 — Add Foreign Key: ORDER_ITEMS → MATERIAL
+### Step 4 - Add Foreign Key: ORDER_ITEMS → MATERIAL
 ```sql
 -- Link ORDER_ITEMS to MATERIAL
 ALTER TABLE ORDER_ITEMS
@@ -1356,9 +1366,9 @@ ADD CONSTRAINT fk_order_material
     FOREIGN KEY (m_id) REFERENCES MATERIAL(m_id) ON DELETE SET NULL;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של הוספת העמודה והאילוץ ב-ORDER_ITEMS)_
+<img width="1329" height="809" alt="image" src="https://github.com/user-attachments/assets/8b3b5ef9-0ebd-4663-b82a-0a5f54420537" />
 
-### Step 5 — Update Brand Constraint to Include Nova
+### Step 5 - Update Brand Constraint to Include Nova
 ```sql
 ALTER TABLE PRODUCTS DROP CONSTRAINT IF EXISTS products_p_brand_check;
 ALTER TABLE PRODUCTS DROP CONSTRAINT IF EXISTS check_p_brand;
@@ -1368,9 +1378,9 @@ ADD CONSTRAINT products_p_brand_check
 CHECK (p_brand IN ('Zara', 'Nike', 'Levi s', 'Adidas', 'H&M', 'Gucci', 'Prada', 'Uniqlo', 'Diesel', 'Gap', 'Nova'));
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של עדכון האילוץ)_
+<img width="1329" height="820" alt="image" src="https://github.com/user-attachments/assets/62e65ff4-6750-42f3-81ae-d0ebf2a784fe" />
 
-### Step 6 — Create New Junction Tables
+### Step 6 - Create New Junction Tables
 ```sql
 CREATE TABLE WORKS_ON (
     e_id  INTEGER,
@@ -1391,7 +1401,7 @@ CREATE TABLE REQUIRED (
 );
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של יצירת הטבלאות WORKS_ON ו-REQUIRED)_
+<img width="1356" height="833" alt="image" src="https://github.com/user-attachments/assets/5fe2c876-5c7e-4dc9-9009-a262fbd0b5a5" />
 
 
 
@@ -1399,37 +1409,29 @@ CREATE TABLE REQUIRED (
 
 **[View script.py](./Stage%203/script.py)**
 
-The Python script handles all **data population** for the integrated system. It runs **after** `Integrate.sql` has been applied.
+The Python script handles all **data population** for the integrated system. 
 
-### Step 1 — Update Season & Year for Existing Products
+It runs **after** `Integrate.sql` has been applied.
+
+### Step 1 - Update Season & Year for Existing Products
 **Description:** עדכון שדות `season` ו-`year` לכל המוצרים הקיימים שנוספו בשלבים קודמים, לפי שם המוצר (חורף/קיץ/כל-עונה).
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Updated X existing products.`)_
-
-### Step 2 — Create Warehouse 16 (Seattle)
+### Step 2 - Create Warehouse 16 (Seattle)
 **Description:** יצירת מחסן חדש (מחסן 16, סיאטל) שישמש לאחסון מוצרי Nova של אגף העיצוב.
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Warehouse 16 (Seattle) created successfully.`)_
-
-### Step 3 — Generate Nova Products & Variants
+### Step 3 - Generate Nova Products & Variants
 **Description:** יצירת 15 מוצרי תיקים ממותג Nova (מוצרי האגף המשולב) עם וריאציות צבע שונות, ושיבוצם במחסן 16.
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Created 15 unique 'Nova' bags with X variants.`)_
-
-### Step 4 — Update Suppliers (Type & Rating)
+### Step 4 - Update Suppliers (Type & Rating)
 **Description:** עדכון כל הספקים עם `type = 'PRODUCT'` כברירת מחדל, וסימון ספקי חומרי גלם (901-904) כ-`type = 'MATERIAL'`. הוספת דירוג אקראי לכל ספק.
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Suppliers updated.`)_
-
-### Step 5 — Generate Material Orders
+### Step 5 - Generate Material Orders
 **Description:** יצירת הזמנות רכש לחומרי גלם עבור כל סוג חומר, עם פריטי הזמנה שמקושרים לטבלת MATERIAL.
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Created X orders containing Y material items.`)_
-
-### Step 6 — Populate Junction Tables (WORKS_ON & REQUIRED)
+### Step 6 - Populate Junction Tables (WORKS_ON & REQUIRED)
 **Description:** מילוי טבלאות הקשרים: שיוך עובדים לוריאציות מוצר (WORKS_ON עם הקצאת שעות), וציון כמויות חומרי גלם לכל וריאציה (REQUIRED).
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של פלט: `✅ Populated 'works_on' with X assignments. ✅ Populated 'required' with Y requirements.`)_
+<img width="855" height="857" alt="image" src="https://github.com/user-attachments/assets/dc7479d2-cef9-47ae-a01b-e6d5813cb597" />
 
 
 
@@ -1437,9 +1439,10 @@ The Python script handles all **data population** for the integrated system. It 
 
 **[View Views.sql](./Stage%203/Views.sql)**
 
-### View 1 — `vw_supplier_orders` (Procurement Department Perspective)
-**Description:** מבט זה מאחד את טבלת הספקים וטבלת הזמנות המלאי. הוא נועד להציג למנהלי הרכש תמונה מלאה ונגישה הכוללת את שם הספק, סוג הפעילות שלו (מוצר או חומר), ותאריכי וסטטוס ההזמנות — כל זאת ללא צורך לבצע JOIN בכל פעם.
-**GUI Module:** "Procurement Management" screen — supplier activity overview panel.
+### View 1 - `vw_supplier_orders` (Procurement Department Perspective)
+**Description:** מבט זה מאחד את טבלת הספקים וטבלת הזמנות המלאי. הוא נועד להציג למנהלי הרכש תמונה מלאה ונגישה הכוללת את שם הספק, סוג הפעילות שלו (מוצר או חומר), ותאריכי וסטטוס ההזמנות - כל זאת ללא צורך לבצע JOIN בכל פעם.
+
+**GUI Module:** "Procurement Management" screen - supplier activity overview panel.
 
 ```sql
 CREATE VIEW vw_supplier_orders AS
@@ -1454,14 +1457,16 @@ FROM SUPPLIERS s
 JOIN STOCK_ORDERS so ON s.s_id = so.s_id;
 ```
 
+<img width="1319" height="816" alt="image" src="https://github.com/user-attachments/assets/9c0a589d-1875-45b0-9ef3-1735570d6018" />
+
 **Sample Data (`SELECT * FROM vw_supplier_orders LIMIT 10;`):**
 ```sql
 SELECT * FROM vw_supplier_orders LIMIT 10;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של 10 רשומות מהמבט)_
+<img width="1078" height="639" alt="image" src="https://github.com/user-attachments/assets/f521bd44-5b49-4258-9aa1-443909c17ee6" />
 
-#### Query 1 on View — Total Spending per Supplier (Budget Analysis)
+#### Query 1 on View - Total Spending per Supplier (Budget Analysis)
 **Description:** מחשבת את סך ההוצאות לכל ספק, ממוינת מהגבוה לנמוך. משמשת לניתוח תקציבי ולזיהוי הספקים בעלי ההשפעה הגדולה ביותר על עלויות הרכש.
 
 ```sql
@@ -1471,9 +1476,9 @@ GROUP BY supplier_name
 ORDER BY total_spent DESC;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
+<img width="1335" height="773" alt="image" src="https://github.com/user-attachments/assets/75a459fc-4c8e-4102-837d-76c5c02b72e1" />
 
-#### Query 2 on View — Suppliers with Open (Pending) Orders (Logistics Tracking)
+#### Query 2 on View - Suppliers with Open (Pending) Orders (Logistics Tracking)
 **Description:** מזהה ספקים שיש להם הזמנות פתוחות (Pending), כולל ספירת ההזמנות. קריטי למעקב לוגיסטי ולתיאום עם הספקים לגבי זמני אספקה.
 
 ```sql
@@ -1483,11 +1488,13 @@ WHERE order_status = 'Pending'
 GROUP BY supplier_name;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
+<img width="1322" height="830" alt="image" src="https://github.com/user-attachments/assets/415e0ceb-e482-420e-b9ba-61e276744683" />
 
-### View 2 — `vw_production_team` (Clothing Design & Production Perspective)
+
+### View 2 - `vw_production_team` (Clothing Design & Production Perspective)
 **Description:** מבט זה מספק ניתוח מעמיק של תהליך הייצור הפנימי. הוא משלב את טבלת העובדים, הקשר שלהם למשימות (`WORKS_ON`), והמוצרים המיוצרים ממותג Nova. המבט מאפשר למנהלי הייצור לראות אילו עובדים מושקעים בייצור ובהקצאת השעות לכל וריאציה ספציפית.
-**GUI Module:** "Production Planning" screen — employee workload allocation per product variant.
+
+**GUI Module:** "Production Planning" screen - employee workload allocation per product variant.
 
 ```sql
 CREATE VIEW vw_production_team AS
@@ -1504,12 +1511,15 @@ JOIN PRODUCTS p        ON v.p_id = p.p_id
 WHERE p.p_brand = 'Nova';
 ```
 
+<img width="1351" height="826" alt="image" src="https://github.com/user-attachments/assets/a720e04f-4674-4bf7-a690-6c484b54109b" />
+
 **Sample Data (`SELECT * FROM vw_production_team LIMIT 10;`):**
 ```sql
 SELECT * FROM vw_production_team LIMIT 10;
 ```
+<img width="1003" height="603" alt="image" src="https://github.com/user-attachments/assets/835c7052-2cd3-4193-97ca-ccb7da65fcf9" />
 
-#### Query 1 on View — Workload Analysis per Employee (HR Planning)
+#### Query 1 on View - Workload Analysis per Employee (HR Planning)
 **Description:** מחשבת את סך שעות הייצור שהוקצו לכל עובד, ממוינת מהגבוה לנמוך. מאפשרת לזהות עובדים עמוסים ולאזן את עומסי העבודה.
 
 ```sql
@@ -1519,8 +1529,10 @@ GROUP BY employee_name
 ORDER BY total_production_hours DESC;
 ```
 
-#### Query 2 on View — Team Size per Product & Color (Group Efficiency Check)
-**Description:** מציגה כמה עובדים מוקצים לכל שילוב של מוצר וצבע. מאפשרת לזהות אם יש וריאציות עם צוות גדול מדי או קטן מדי — ולנהל את הייצור ביעילות.
+<img width="1034" height="643" alt="image" src="https://github.com/user-attachments/assets/87bc7ef5-36bc-439c-84e3-799bb036274a" />
+
+#### Query 2 on View - Team Size per Product & Color (Group Efficiency Check)
+**Description:** מציגה כמה עובדים מוקצים לכל שילוב של מוצר וצבע. מאפשרת לזהות אם יש וריאציות עם צוות גדול מדי או קטן מדי - ולנהל את הייצור ביעילות.
 
 ```sql
 SELECT product_name, color, COUNT(employee_name) AS team_size
@@ -1529,10 +1541,13 @@ GROUP BY product_name, color
 ORDER BY team_size DESC;
 ```
 
+<img width="989" height="637" alt="image" src="https://github.com/user-attachments/assets/1377f140-cc49-492a-86c8-611e7e906e5d" />
 
-### View 3 — `vw_warehouse_stock` (Logistics & Inventory Perspective)
-**Description:** מבט לוגיסטי המשלב את המחסנים, המוצרים והווריאציות. הוא מעניק למנהלים תמונת מצב של המלאי הקיים, המיקום הפיזי של המוצרים, מי המנהל האחראי על המחסן, ומהן כמויות המלאי בפועל — תוך שילוב נתונים משני האגפים.
-**GUI Module:** "Warehouse Dashboard" screen — physical stock status per location.
+
+### View 3 - `vw_warehouse_stock` (Logistics & Inventory Perspective)
+**Description:** מבט לוגיסטי המשלב את המחסנים, המוצרים והווריאציות. הוא מעניק למנהלים תמונת מצב של המלאי הקיים, המיקום הפיזי של המוצרים, מי המנהל האחראי על המחסן, ומהן כמויות המלאי בפועל - תוך שילוב נתונים משני האגפים.
+
+**GUI Module:** "Warehouse Dashboard" screen - physical stock status per location.
 
 ```sql
 CREATE VIEW vw_warehouse_stock AS
@@ -1548,14 +1563,16 @@ JOIN PRODUCT_VARIANTS v ON wh.w_id = v.w_id
 JOIN PRODUCTS p         ON v.p_id = p.p_id;
 ```
 
+<img width="1330" height="818" alt="image" src="https://github.com/user-attachments/assets/3258c27b-5bb3-4cda-a1e0-974e2c44c55f" />
+
 **Sample Data (`SELECT * FROM vw_warehouse_stock LIMIT 10;`):**
 ```sql
 SELECT * FROM vw_warehouse_stock LIMIT 10;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של 10 רשומות מהמבט)_
+<img width="1334" height="758" alt="image" src="https://github.com/user-attachments/assets/270fbbe5-f763-48ab-9bf2-dd9dea2b4000" />
 
-#### Query 1 on View — Stock Report for Seattle (Available Inventory)
+#### Query 1 on View - Stock Report for Seattle (Available Inventory)
 **Description:** שליפת כל הווריאציות של מוצרי Nova במחסן סיאטל, ממוינות לפי כמות מלאי עולה. מאפשרת לזהות במהירות פריטים בסכנת מחסור בנקודת חלוקה ספציפית.
 
 ```sql
@@ -1565,9 +1582,9 @@ WHERE location = 'Seattle' AND brand = 'Nova'
 ORDER BY quantity_on_hand ASC;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
+<img width="1033" height="634" alt="image" src="https://github.com/user-attachments/assets/50a83262-70b9-46fb-9665-41b1c94fb8c0" />
 
-#### Query 2 on View — Total Stock Volume per Warehouse (Logistics Load Summary)
+#### Query 2 on View - Total Stock Volume per Warehouse (Logistics Load Summary)
 **Description:** מחשבת את סך הפריטים המאוחסנים בכל מחסן, ממוינת מהעמוס ביותר לפחות עמוס. מסייעת לזהות עומסים לוגיסטיים ולתכנן העברות מלאי בין מחסנים.
 
 ```sql
@@ -1577,7 +1594,7 @@ GROUP BY location, manager_name
 ORDER BY total_items_stored DESC;
 ```
 
-> 📸 **Screenshot:** _(הכנס כאן צילום מסך של תוצאות השאילתה)_
+<img width="1036" height="643" alt="image" src="https://github.com/user-attachments/assets/5a257433-8c95-4f4e-9113-bfa4ac1ce624" />
 
 
 ## Backup
