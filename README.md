@@ -33,6 +33,17 @@
   - [Views & Queries](#views--queries)
   - [Backup](#backup)
 
+- [Stage 4: PL/pgSQL Programming](#stage-4-plpgsql-programming)
+  - [Stage 4 Files](#stage-4-files)
+  - [Installation Order](#installation-order)
+  - [Schema Changes (AlterTable)](#schema-changes-altertable)
+  - [Functions](#functions)
+  - [Procedures](#procedures)
+  - [Triggers](#triggers)
+  - [Main Programs](#main-programs)
+  - [Programming Elements Matrix](#programming-elements-matrix)
+  - [Backup & Git Tag](#backup--git-tag-stage-4)
+
 
 ## Introduction
 The **ClothoHub Database** is a comprehensive procurement and inventory management system for fashion retailers. 
@@ -1605,3 +1616,871 @@ Ensuring data safety after integration is complete.
 * **Data Backup:** A full "Plain Text" SQL backup was taken after all integration changes and view creation, capturing the new unified schema and all data.
 * **Data Recovery:** The system can be fully restored using the pgAdmin Restore tool or by executing the `.sql` script in the Query Tool.
 * **[View Backup File](./Stage%203/backup3.sql)**
+
+
+---
+
+# Stage 4: PL/pgSQL Programming
+
+בשלב זה נכתבו תוכניות **PL/pgSQL** על בסיס הנתונים **המשולב** (שלב 3): פונקציות, פרוצדורות, טריגרים ותוכניות ראשית. כל התוכניות אינן טריוויאליות ומשלבות מספר אלמנטי תכנות (cursors, REF CURSOR, DML, לולאות, הסתעפויות, exceptions, records).
+
+## Stage 4 Files
+
+| File | Description |
+|:-----|:------------|
+| **[AlterTable.sql](./Stage%204/AlterTable.sql)** | טבלאות לוג: `variant_audit_log`, `replenishment_log`, `production_hours_log` |
+| **[fn_get_low_stock_report.sql](./Stage%204/fn_get_low_stock_report.sql)** | פונקציה 1 – מחזירה REF CURSOR של מלאי נמוך (כולל `REQUIRED`) |
+| **[fn_restock_low_inventory.sql](./Stage%204/fn_restock_low_inventory.sql)** | פונקציה 2 – מילוי מלאי אוטומטי + רישום ב-`replenishment_log` |
+| **[proc_sync_delivered_orders.sql](./Stage%204/proc_sync_delivered_orders.sql)** | פרוצדורה 1 – `Shipped`→`Delivered` + קליטת מלאי מהזמנה |
+| **[proc_balance_nova_production_hours.sql](./Stage%204/proc_balance_nova_production_hours.sql)** | פרוצדורה 2 – איזון שעות `WORKS_ON` למותג Nova |
+| **[trg_product_variant_audit.sql](./Stage%204/trg_product_variant_audit.sql)** | טריגר **UPDATE** על `PRODUCT_VARIANTS` → `variant_audit_log` |
+| **[trg_stock_order_status_guard.sql](./Stage%204/trg_stock_order_status_guard.sql)** | טריגר **INSERT/UPDATE** על `STOCK_ORDERS` – ולידציית סטטוס |
+| **[main_inventory_operations.sql](./Stage%204/main_inventory_operations.sql)** | תוכנית ראשית 1 – קוראת לפונקציה 2 + פרוצדורה 1 |
+| **[main_production_and_report.sql](./Stage%204/main_production_and_report.sql)** | תוכנית ראשית 2 – קוראת לפונקציה 1 (REF CURSOR) + פרוצדורה 2 |
+| **[install_stage4.sql](./Stage%204/install_stage4.sql)** | סקריפט התקנה מרוכז (psql `\i`) |
+| **[backup4](./Stage%204/backup4/)** | גיבוי מעודכן (`backup4.sql`) + הוראות |
+
+
+## Installation Order
+
+הריצו את הקבצים **בסדר הבא** (pgAdmin Query Tool – קובץ אחר קובץ, או `psql` עם `install_stage4.sql`):
+
+1. `AlterTable.sql`
+2. `fn_get_low_stock_report.sql`
+3. `fn_restock_low_inventory.sql`
+4. `proc_sync_delivered_orders.sql`
+5. `proc_balance_nova_production_hours.sql`
+6. `trg_product_variant_audit.sql`
+7. `trg_stock_order_status_guard.sql`
+8. `main_inventory_operations.sql` (הוכחה)
+9. `main_production_and_report.sql` (הוכחה)
+
+**דרישות:** מסד משולב (שלב 3), כולל `EMPLOYEE`, `MATERIAL`, `WORKS_ON`, `REQUIRED`, מוצרי Nova.
+
+
+## Schema Changes (AlterTable)
+
+נוספו שלוש טבלאות לוג לתמיכה ב-DML ובטריגרים. אין שינוי בטבלאות הקיימות.
+
+| Table | Populated By | Purpose |
+|:------|:-------------|:--------|
+| `variant_audit_log` | Trigger 1 | תיעוד כל שינוי ב-`quantity_on_hand` / `last_date` |
+| `replenishment_log` | Function 2 | תיעוד כל מילוי מלאי אוטומטי |
+| `production_hours_log` | Procedure 2 | תיעוד כל שינוי שעות ייצור ב-Nova |
+
+```sql
+CREATE TABLE IF NOT EXISTS variant_audit_log (
+    log_id          SERIAL PRIMARY KEY,
+    v_id            NUMERIC(10)     NOT NULL,
+    changed_at      TIMESTAMP       NOT NULL DEFAULT NOW(),
+    old_quantity    NUMERIC(5),
+    new_quantity    NUMERIC(5),
+    old_last_date   DATE,
+    new_last_date   DATE,
+    change_reason   VARCHAR(50),
+    changed_by      VARCHAR(100) DEFAULT CURRENT_USER
+);
+
+CREATE TABLE IF NOT EXISTS replenishment_log (
+    log_id          SERIAL PRIMARY KEY,
+    v_id            NUMERIC(10)     NOT NULL,
+    p_id            NUMERIC(5),
+    brand           VARCHAR(50),
+    replenished_at  TIMESTAMP       NOT NULL DEFAULT NOW(),
+    old_quantity    NUMERIC(5),
+    added_qty       NUMERIC(5),
+    new_quantity    NUMERIC(5),
+    threshold_used  NUMERIC(5)
+);
+
+CREATE TABLE IF NOT EXISTS production_hours_log (
+    log_id          SERIAL PRIMARY KEY,
+    e_id            INTEGER         NOT NULL,
+    v_id            NUMERIC(10)     NOT NULL,
+    logged_at       TIMESTAMP       NOT NULL DEFAULT NOW(),
+    old_hours       NUMERIC(5,2),
+    new_hours       NUMERIC(5,2),
+    target_hours    NUMERIC(5,2),
+    adjustment_note VARCHAR(200)
+);
+```
+
+**[View AlterTable.sql](./Stage%204/AlterTable.sql)**
+
+
+## Functions
+
+### Function 1 — `fn_get_low_stock_report(p_threshold, p_w_id)`
+
+**תיאור מילולי:**
+פונקציה זו סורקת את טבלת `PRODUCT_VARIANTS` ומחזירה **REF CURSOR** בשם `low_stock_cur` המכיל את כל הווריאציות שכמותן במלאי נמוכה מסף (`p_threshold`) שהועבר כפרמטר. ניתן לסנן תוצאות למחסן ספציפי באמצעות `p_w_id` (ערך NULL = כל המחסנים).
+
+לפני פתיחת ה-REFCURSOR, הפונקציה משתמשת ב**cursor מפורש** כדי לספור כמה ווריאציות עומדות בקריטריון ולהדפיס הודעה. בנוסף, היא מצרפת לכל שורה את סך חומרי הגלם הנדרשים מטבלת `REQUIRED`.
+
+**אלמנטי תכנות:** REF CURSOR · Explicit Cursor · RECORD · IF/ELSE · EXCEPTION · LOOP
+
+**קוד הפונקציה:**
+```sql
+CREATE OR REPLACE FUNCTION fn_get_low_stock_report(
+    p_threshold  NUMERIC(5)   DEFAULT 50,
+    p_w_id       NUMERIC(5)   DEFAULT NULL
+)
+RETURNS refcursor
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_ref        refcursor := 'low_stock_cur';
+    CURSOR c_count IS
+        SELECT pv.v_id
+        FROM   PRODUCT_VARIANTS pv
+        WHERE  pv.quantity_on_hand < p_threshold
+          AND  (p_w_id IS NULL OR pv.w_id = p_w_id);
+    v_row        RECORD;
+    v_count      INTEGER := 0;
+    v_wh_exists  INTEGER;
+BEGIN
+    IF p_threshold <= 0 THEN
+        RAISE EXCEPTION 'Threshold must be a positive number, got: %', p_threshold
+            USING ERRCODE = 'invalid_parameter_value';
+    END IF;
+    IF p_w_id IS NOT NULL THEN
+        SELECT COUNT(*) INTO v_wh_exists FROM WAREHOUSES WHERE w_id = p_w_id;
+        IF v_wh_exists = 0 THEN
+            RAISE EXCEPTION 'Warehouse with w_id=% does not exist.', p_w_id
+                USING ERRCODE = 'no_data_found';
+        END IF;
+    END IF;
+    OPEN c_count;
+    LOOP
+        FETCH c_count INTO v_row;
+        EXIT WHEN NOT FOUND;
+        v_count := v_count + 1;
+    END LOOP;
+    CLOSE c_count;
+    RAISE NOTICE 'fn_get_low_stock_report: found % variant(s) below threshold % (warehouse: %)',
+        v_count, p_threshold, COALESCE(p_w_id::TEXT, 'ALL');
+    OPEN v_ref FOR
+        SELECT
+            pv.v_id, p.p_name AS product_name, p.p_brand,
+            pv.v_color, pv.v_size, pv.body_category,
+            pv.quantity_on_hand, pv.last_date AS last_stock_update,
+            wh.w_location AS warehouse_location, wh.manager_name,
+            p.p_price,
+            COALESCE(req.total_materials_needed, 0) AS total_materials_needed,
+            p_threshold AS alert_threshold,
+            (p_threshold - pv.quantity_on_hand) AS units_short
+        FROM   PRODUCT_VARIANTS pv
+        JOIN   PRODUCTS p   ON pv.p_id = p.p_id
+        JOIN   WAREHOUSES wh ON pv.w_id = wh.w_id
+        LEFT JOIN (
+            SELECT r.v_id, SUM(r.amount) AS total_materials_needed
+            FROM   REQUIRED r GROUP BY r.v_id
+        ) req ON req.v_id = pv.v_id
+        WHERE  pv.quantity_on_hand < p_threshold
+          AND  (p_w_id IS NULL OR pv.w_id = p_w_id)
+        ORDER BY pv.quantity_on_hand ASC, p.p_brand, p.p_name;
+    RETURN v_ref;
+EXCEPTION
+    WHEN invalid_parameter_value THEN RAISE;
+    WHEN no_data_found THEN RAISE;
+    WHEN OTHERS THEN
+        RAISE EXCEPTION 'fn_get_low_stock_report: unexpected error – %', SQLERRM;
+END;
+$$;
+```
+
+**שימוש (חובה באותה transaction):**
+```sql
+BEGIN;
+SELECT fn_get_low_stock_report(50, NULL);   -- כל המחסנים
+FETCH ALL FROM low_stock_cur;
+COMMIT;
+```
+
+**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של תוצאות FETCH ALL
+
+**GUI:** מסך "Inventory Alerts" – דוח מלאי נמוך לפי מחסן.
+
+
+### Function 2 — `fn_restock_low_inventory(p_threshold, p_add_qty, p_max_updates, p_brand)`
+
+**תיאור מילולי:**
+פונקציה זו סורקת את `PRODUCT_VARIANTS` ומוצאת כל ווריאציה שכמות המלאי שלה נמוכה מ-`p_threshold`. לכל ווריאציה כזו היא מוסיפה `p_add_qty` יחידות (עד לתקרת `p_max_updates`), מעדכנת את `last_date` להיום, ומתעדת כל שינוי ב-`replenishment_log`. הפונקציה מחזירה את מספר הווריאציות שעודכנו.
+
+**אלמנטי תכנות:** Implicit Cursor (FOR loop) · RECORD · DML (UPDATE + INSERT) · IF/ELSIF/ELSE · EXCEPTION · Counter variable
+
+**קוד הפונקציה:**
+```sql
+CREATE OR REPLACE FUNCTION fn_restock_low_inventory(
+    p_threshold    NUMERIC(5)   DEFAULT 40,
+    p_add_qty      NUMERIC(5)   DEFAULT 20,
+    p_max_updates  INTEGER      DEFAULT 100,
+    p_brand        VARCHAR(50)  DEFAULT NULL
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_rec          RECORD;
+    v_updated      INTEGER := 0;
+    v_old_qty      NUMERIC(5);
+    v_new_qty      NUMERIC(5);
+BEGIN
+    IF p_threshold <= 0 THEN
+        RAISE EXCEPTION 'p_threshold must be positive, got %', p_threshold;
+    END IF;
+    IF p_add_qty <= 0 THEN
+        RAISE EXCEPTION 'p_add_qty must be positive, got %', p_add_qty;
+    END IF;
+    IF p_max_updates <= 0 THEN
+        RAISE EXCEPTION 'p_max_updates must be positive, got %', p_max_updates;
+    END IF;
+    FOR v_rec IN
+        SELECT pv.v_id, pv.quantity_on_hand, p.p_id, p.p_brand, p.p_name
+        FROM   PRODUCT_VARIANTS pv
+        JOIN   PRODUCTS p ON pv.p_id = p.p_id
+        WHERE  pv.quantity_on_hand < p_threshold
+          AND  (p_brand IS NULL OR p.p_brand = p_brand)
+        ORDER BY pv.quantity_on_hand ASC
+    LOOP
+        EXIT WHEN v_updated >= p_max_updates;
+        v_old_qty := v_rec.quantity_on_hand;
+        v_new_qty := v_old_qty + p_add_qty;
+        UPDATE PRODUCT_VARIANTS
+        SET    quantity_on_hand = v_new_qty,
+               last_date        = CURRENT_DATE
+        WHERE  v_id = v_rec.v_id;
+        INSERT INTO replenishment_log
+            (v_id, p_id, brand, old_quantity, added_qty, new_quantity, threshold_used)
+        VALUES
+            (v_rec.v_id, v_rec.p_id, v_rec.p_brand,
+             v_old_qty, p_add_qty, v_new_qty, p_threshold);
+        v_updated := v_updated + 1;
+        IF v_updated % 10 = 0 THEN
+            RAISE NOTICE 'fn_restock_low_inventory: % variants restocked so far...', v_updated;
+        END IF;
+    END LOOP;
+    IF v_updated = 0 THEN
+        RAISE NOTICE 'No variants below threshold % found (brand: %).',
+            p_threshold, COALESCE(p_brand, 'ALL');
+    ELSE
+        RAISE NOTICE 'Done – % variant(s) restocked (+% units each).', v_updated, p_add_qty;
+    END IF;
+    RETURN v_updated;
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE EXCEPTION 'fn_restock_low_inventory: unexpected error – %', SQLERRM;
+END;
+$$;
+```
+
+**דוגמת הרצה:**
+```sql
+SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
+-- Result: 47   (example – 47 Nova variants were restocked)
+
+SELECT * FROM replenishment_log ORDER BY replenished_at DESC LIMIT 5;
+```
+
+**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של קריאת הפונקציה + שאילתה על replenishment_log
+
+**GUI:** מילוי מלאי אוטומטי לאחר התראת Low Stock.
+
+
+## Procedures
+
+### Procedure 1 — `proc_sync_delivered_orders(INOUT p_orders_updated, INOUT p_units_received)`
+
+**תיאור מילולי:**
+פרוצדורה זו מטפלת בסנכרון לוגיסטי: היא מוצאת כל הזמנה בסטטוס `Shipped` שתאריך האספקה הצפוי שלה כבר עבר, מעדכנת אותה ל-`Delivered`, ומוסיפה את כמויות פריטי ההזמנה למלאי ה-`PRODUCT_VARIANTS`. הפרמטרים INOUT מחזירים למבצע הקריאה את מספר ההזמנות ומספר היחידות שנוספו.
+
+**אלמנטי תכנות:** Explicit Cursor (FOR UPDATE) · Implicit Cursor (FOR loop) · RECORD · DML (UPDATE ×2) · IF/ELSE · EXCEPTION · LOOP עם EXIT WHEN
+
+**קוד הפרוצדורה:**
+```sql
+CREATE OR REPLACE PROCEDURE proc_sync_delivered_orders(
+    INOUT p_orders_updated  INTEGER DEFAULT 0,
+    INOUT p_units_received  INTEGER DEFAULT 0
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    CURSOR c_shipped IS
+        SELECT order_id, s_id, total_items_count
+        FROM   STOCK_ORDERS
+        WHERE  order_status      = 'Shipped'
+          AND  expected_delivery < CURRENT_DATE
+        FOR UPDATE OF order_status;
+    v_order     RECORD;
+    v_item      RECORD;
+BEGIN
+    p_orders_updated := 0;
+    p_units_received := 0;
+    OPEN c_shipped;
+    LOOP
+        FETCH c_shipped INTO v_order;
+        EXIT WHEN NOT FOUND;
+        UPDATE STOCK_ORDERS
+        SET    order_status = 'Delivered'
+        WHERE  CURRENT OF c_shipped;
+        p_orders_updated := p_orders_updated + 1;
+        FOR v_item IN
+            SELECT oi.v_id, oi.quantity
+            FROM   ORDER_ITEMS oi
+            WHERE  oi.order_id = v_order.order_id
+        LOOP
+            IF v_item.quantity IS NULL OR v_item.quantity <= 0 THEN
+                RAISE NOTICE 'Skipping invalid quantity for order %', v_order.order_id;
+                CONTINUE;
+            END IF;
+            UPDATE PRODUCT_VARIANTS
+            SET    quantity_on_hand = quantity_on_hand + v_item.quantity,
+                   last_date        = CURRENT_DATE
+            WHERE  v_id = v_item.v_id;
+            IF FOUND THEN
+                p_units_received := p_units_received + v_item.quantity;
+            END IF;
+        END LOOP;
+    END LOOP;
+    CLOSE c_shipped;
+    IF p_orders_updated = 0 THEN
+        RAISE NOTICE 'proc_sync_delivered_orders: No overdue Shipped orders found.';
+    ELSE
+        RAISE NOTICE '% order(s) → Delivered, % unit(s) added to inventory.',
+            p_orders_updated, p_units_received;
+    END IF;
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE EXCEPTION 'proc_sync_delivered_orders: unexpected error – %', SQLERRM;
+END;
+$$;
+```
+
+**קריאה:**
+```sql
+DO $$
+DECLARE
+    v_orders INTEGER := 0;
+    v_units  INTEGER := 0;
+BEGIN
+    CALL proc_sync_delivered_orders(v_orders, v_units);
+    RAISE NOTICE 'Result: orders=%, units=%', v_orders, v_units;
+END;
+$$;
+```
+
+**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך לפני ואחרי (STOCK_ORDERS + PRODUCT_VARIANTS)
+
+**GUI:** סנכרון לוגיסטי אחרי אספקה.
+
+
+### Procedure 2 — `proc_balance_nova_production_hours(p_target_hours_per_variant, INOUT p_rows_adjusted)`
+
+**תיאור מילולי:**
+פרוצדורה זו עוברת על כל שורות `WORKS_ON` של ווריאציות מותג **Nova**. לכל הקצאת (עובד, ווריאציה) שסטיית השעות מהיעד עולה על 10%, היא מעדכנת את השעות ל-`p_target_hours_per_variant`, מעדכנת את `work_time` המצטבר ב-`PRODUCT_VARIANTS`, ומתעדת את השינוי ב-`production_hours_log`.
+
+**אלמנטי תכנות:** Explicit Cursor (FOR UPDATE) · RECORD · DML (UPDATE ×2 + INSERT) · IF/ELSIF/ELSE · EXCEPTION · FORMAT() · CONTINUE
+
+**קוד הפרוצדורה:**
+```sql
+CREATE OR REPLACE PROCEDURE proc_balance_nova_production_hours(
+    IN    p_target_hours_per_variant  NUMERIC(5,2) DEFAULT 8.0,
+    INOUT p_rows_adjusted             INTEGER      DEFAULT 0
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    CURSOR c_nova IS
+        SELECT w.e_id, w.v_id, w.hours AS current_hours,
+               pv.work_time AS current_work_time, p.p_name
+        FROM   WORKS_ON w
+        JOIN   PRODUCT_VARIANTS pv ON pv.v_id = w.v_id
+        JOIN   PRODUCTS p          ON p.p_id  = pv.p_id
+        WHERE  p.p_brand = 'Nova'
+        FOR UPDATE OF w;
+    v_row             RECORD;
+    v_deviation       NUMERIC(5,2);
+    v_new_work_time   NUMERIC(10,2);
+    v_note            VARCHAR(200);
+BEGIN
+    p_rows_adjusted := 0;
+    IF p_target_hours_per_variant <= 0 THEN
+        RAISE EXCEPTION 'Target hours must be positive, got %', p_target_hours_per_variant;
+    END IF;
+    OPEN c_nova;
+    LOOP
+        FETCH c_nova INTO v_row;
+        EXIT WHEN NOT FOUND;
+        IF v_row.current_hours IS NULL OR v_row.current_hours = 0 THEN
+            v_deviation := 100;
+        ELSE
+            v_deviation := ABS(v_row.current_hours - p_target_hours_per_variant)
+                           / p_target_hours_per_variant * 100;
+        END IF;
+        IF v_deviation > 10 THEN
+            IF v_row.current_hours < p_target_hours_per_variant THEN
+                v_note := FORMAT('Under-allocated: %.2f h → %.2f h (%.1f%% below target)',
+                                 v_row.current_hours, p_target_hours_per_variant, v_deviation);
+            ELSE
+                v_note := FORMAT('Over-allocated: %.2f h → %.2f h (%.1f%% above target)',
+                                 v_row.current_hours, p_target_hours_per_variant, v_deviation);
+            END IF;
+            UPDATE WORKS_ON SET hours = p_target_hours_per_variant WHERE CURRENT OF c_nova;
+            v_new_work_time := COALESCE(v_row.current_work_time, 0)
+                               - COALESCE(v_row.current_hours, 0)
+                               + p_target_hours_per_variant;
+            UPDATE PRODUCT_VARIANTS SET work_time = v_new_work_time WHERE v_id = v_row.v_id;
+            INSERT INTO production_hours_log
+                (e_id, v_id, old_hours, new_hours, target_hours, adjustment_note)
+            VALUES
+                (v_row.e_id, v_row.v_id, v_row.current_hours,
+                 p_target_hours_per_variant, p_target_hours_per_variant, v_note);
+            p_rows_adjusted := p_rows_adjusted + 1;
+        ELSE
+            RAISE NOTICE 'e_id=% v_id=% within tolerance (%.1f%%), skipped.',
+                v_row.e_id, v_row.v_id, v_deviation;
+        END IF;
+    END LOOP;
+    CLOSE c_nova;
+    IF p_rows_adjusted = 0 THEN
+        RAISE NOTICE 'All assignments within ±10%% of target. No changes.';
+    ELSE
+        RAISE NOTICE '% assignment(s) rebalanced to %.2f h/variant.',
+            p_rows_adjusted, p_target_hours_per_variant;
+    END IF;
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE EXCEPTION 'proc_balance_nova_production_hours: unexpected error – %', SQLERRM;
+END;
+$$;
+```
+
+**קריאה:**
+```sql
+DO $$
+DECLARE v_adj INTEGER := 0;
+BEGIN
+    CALL proc_balance_nova_production_hours(8.0, v_adj);
+    RAISE NOTICE 'Rows adjusted: %', v_adj;
+END;
+$$;
+```
+
+**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של WORKS_ON לפני ואחרי + production_hours_log
+
+
+## Triggers
+
+### Trigger 1 (UPDATE) — `trg_audit_variant_stock_change` on `PRODUCT_VARIANTS`
+
+**תיאור מילולי:**
+טריגר זה מופעל **לאחר** (AFTER) כל `UPDATE` על עמודות `quantity_on_hand` או `last_date` בטבלת `PRODUCT_VARIANTS`. הוא קובע את סיבת השינוי (`Stock increase` / `Stock decrease` / `Date update`) ומוסיף שורת תיעוד לטבלת `variant_audit_log`. במקרה של שגיאה, הטריגר מדפיס אזהרה מבלי לחסום את ה-UPDATE המקורי.
+
+**אלמנטי תכנות:** BEFORE/AFTER Trigger · NEW/OLD records · IF/ELSIF/ELSE · DML (INSERT) · EXCEPTION (WARNING)
+
+**קוד הטריגר:**
+```sql
+CREATE OR REPLACE FUNCTION fn_trg_audit_variant_stock_change()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+DECLARE
+    v_reason  VARCHAR(50);
+BEGIN
+    IF OLD.quantity_on_hand IS DISTINCT FROM NEW.quantity_on_hand THEN
+        IF NEW.quantity_on_hand > OLD.quantity_on_hand THEN
+            v_reason := 'Stock increase';
+        ELSIF NEW.quantity_on_hand < OLD.quantity_on_hand THEN
+            v_reason := 'Stock decrease';
+        ELSE
+            v_reason := 'No qty change';
+        END IF;
+    ELSIF OLD.last_date IS DISTINCT FROM NEW.last_date THEN
+        v_reason := 'Date update';
+    ELSE
+        RETURN NEW;
+    END IF;
+    INSERT INTO variant_audit_log
+        (v_id, old_quantity, new_quantity, old_last_date, new_last_date, change_reason)
+    VALUES
+        (NEW.v_id, OLD.quantity_on_hand, NEW.quantity_on_hand,
+         OLD.last_date, NEW.last_date, v_reason);
+    RETURN NEW;
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE WARNING 'fn_trg_audit: could not write audit row – %', SQLERRM;
+        RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_audit_variant_stock_change ON PRODUCT_VARIANTS;
+CREATE TRIGGER trg_audit_variant_stock_change
+    AFTER UPDATE OF quantity_on_hand, last_date
+    ON PRODUCT_VARIANTS
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_trg_audit_variant_stock_change();
+```
+
+**בדיקת הטריגר:**
+```sql
+-- Update a variant to trigger the audit
+UPDATE PRODUCT_VARIANTS
+SET quantity_on_hand = quantity_on_hand + 5
+WHERE v_id = (SELECT v_id FROM PRODUCT_VARIANTS LIMIT 1);
+
+-- Verify the audit log entry was created
+SELECT * FROM variant_audit_log ORDER BY changed_at DESC LIMIT 3;
+```
+
+**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של ה-UPDATE + תוצאת variant_audit_log
+
+**[View trg_product_variant_audit.sql](./Stage%204/trg_product_variant_audit.sql)**
+
+
+### Trigger 2 (INSERT + UPDATE) — `trg_guard_stock_order_status` on `STOCK_ORDERS`
+
+**תיאור מילולי:**
+טריגר זה מופעל **לפני** (BEFORE) כל `INSERT` או `UPDATE` על `STOCK_ORDERS`.
+- **INSERT:** אם `expected_delivery` הושאר NULL – הוא ממלא אותו אוטומטית ל-14 ימים מתאריך ההזמנה.
+- **UPDATE:** מוודא שמעברי הסטטוס חוקיים. מעבר `Pending → Delivered` ישירות, או `Delivered → כל סטטוס`, נחסמים עם EXCEPTION ברורה.
+
+**אלמנטי תכנות:** BEFORE Trigger · TG_OP · NEW/OLD records · IF/ELSIF/ELSE · EXCEPTION (user-defined)
+
+**קוד הטריגר:**
+```sql
+CREATE OR REPLACE FUNCTION fn_trg_guard_stock_order_status()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.expected_delivery IS NULL THEN
+            NEW.expected_delivery := NEW.order_date + INTERVAL '14 days';
+            RAISE NOTICE 'expected_delivery auto-set to %', NEW.expected_delivery;
+        END IF;
+        IF NEW.order_status NOT IN ('Pending', 'Shipped', 'Delivered') THEN
+            RAISE EXCEPTION 'Invalid order_status ''%'' on INSERT.', NEW.order_status;
+        END IF;
+        RETURN NEW;
+    END IF;
+    IF TG_OP = 'UPDATE' THEN
+        IF OLD.order_status = NEW.order_status THEN RETURN NEW; END IF;
+        IF OLD.order_status = 'Delivered' THEN
+            RAISE EXCEPTION 'Cannot change status of a Delivered order (order_id=%).',
+                OLD.order_id;
+        END IF;
+        IF OLD.order_status = 'Pending' AND NEW.order_status = 'Delivered' THEN
+            RAISE EXCEPTION 'Order % must be Shipped before it can be Delivered.', OLD.order_id;
+        END IF;
+        IF OLD.order_status = 'Shipped' AND NEW.order_status = 'Pending' THEN
+            RAISE EXCEPTION 'Order % cannot revert from Shipped to Pending.', OLD.order_id;
+        END IF;
+        RETURN NEW;
+    END IF;
+    RETURN NEW;
+EXCEPTION
+    WHEN OTHERS THEN RAISE;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_guard_stock_order_status ON STOCK_ORDERS;
+CREATE TRIGGER trg_guard_stock_order_status
+    BEFORE INSERT OR UPDATE OF order_status, expected_delivery
+    ON STOCK_ORDERS
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_trg_guard_stock_order_status();
+```
+
+**בדיקת חריגה (Pending → Delivered ישירות):**
+```sql
+UPDATE STOCK_ORDERS SET order_status = 'Delivered'
+WHERE order_id = (SELECT order_id FROM STOCK_ORDERS WHERE order_status = 'Pending' LIMIT 1);
+-- ERROR: Order X must be Shipped before it can be Delivered.
+```
+
+**בדיקת מעבר חוקי:**
+```sql
+UPDATE STOCK_ORDERS SET order_status = 'Shipped'
+WHERE order_id = (SELECT order_id FROM STOCK_ORDERS WHERE order_status = 'Pending' LIMIT 1);
+-- UPDATE 1  (success)
+```
+
+**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של הודעת השגיאה + המעבר החוקי
+
+**[View trg_stock_order_status_guard.sql](./Stage%204/trg_stock_order_status_guard.sql)**
+
+
+## Main Programs
+
+### Main Program 1 — `main_inventory_operations.sql`
+
+**תיאור:** קוראת ל-**Function 2** (`fn_restock_low_inventory`) ול-**Procedure 1** (`proc_sync_delivered_orders`), ואז מדפיסה סיכום של `replenishment_log`.
+
+| Step | Call | Purpose |
+|:-----|:-----|:--------|
+| 1 | `fn_restock_low_inventory(40, 15, 200, NULL)` | ממלאת כל ווריאציה מתחת ל-40 יחידות ב-15 יחידות |
+| 2 | `proc_sync_delivered_orders(v_orders, v_units)` | מסנכרנת הזמנות Shipped שאחר מועד האספקה |
+| 3 | Log summary | מדפיסה 10 רשומות אחרונות מ-`replenishment_log` |
+
+```sql
+DO $$
+DECLARE
+    v_restocked       INTEGER;
+    v_orders_updated  INTEGER := 0;
+    v_units_received  INTEGER := 0;
+    v_rec             RECORD;
+BEGIN
+    RAISE NOTICE '=== MAIN PROGRAM 1 – Inventory Operations ===';
+    -- Step 1: Auto-restock
+    SELECT fn_restock_low_inventory(40, 15, 200, NULL) INTO v_restocked;
+    RAISE NOTICE 'Restocked: % variants', v_restocked;
+    -- Step 2: Sync delivered
+    CALL proc_sync_delivered_orders(v_orders_updated, v_units_received);
+    RAISE NOTICE 'Delivered: % orders, % units', v_orders_updated, v_units_received;
+    -- Step 3: Log summary
+    FOR v_rec IN
+        SELECT log_id, v_id, brand, old_quantity, new_quantity
+        FROM replenishment_log ORDER BY replenished_at DESC LIMIT 10
+    LOOP
+        RAISE NOTICE '  log=% v_id=% brand=% %→%',
+            v_rec.log_id, v_rec.v_id, v_rec.brand,
+            v_rec.old_quantity, v_rec.new_quantity;
+    END LOOP;
+    RAISE NOTICE '=== Done ===';
+END;
+$$;
+```
+
+**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של פלט NOTICE
+
+**[View main_inventory_operations.sql](./Stage%204/main_inventory_operations.sql)**
+
+
+### Main Program 2 — `main_production_and_report.sql`
+
+**תיאור:** קוראת ל-**Function 1** (`fn_get_low_stock_report` דרך REF CURSOR) ול-**Procedure 2** (`proc_balance_nova_production_hours`), ומדפיסה סיכום.
+
+| Step | Call | Purpose |
+|:-----|:-----|:--------|
+| A | `fn_get_low_stock_report(50, NULL)` + `FETCH ALL` | דוח מלאי נמוך מ-REF CURSOR |
+| 1 | `proc_balance_nova_production_hours(8.0, v_adj)` | מאזנת שעות Nova ל-8 שעות |
+| 2 | Log summary | מדפיסה 10 רשומות אחרונות מ-`production_hours_log` |
+| 3 | Brand summary | ספירת ווריאציות low-stock לפי מותג |
+
+```sql
+-- Part A: REF CURSOR (must run in same transaction)
+BEGIN;
+SELECT fn_get_low_stock_report(50, NULL);
+FETCH ALL FROM low_stock_cur;
+COMMIT;
+
+-- Part B: Procedure + summary
+DO $$
+DECLARE v_adj INTEGER := 0; v_rec RECORD;
+BEGIN
+    RAISE NOTICE '=== MAIN PROGRAM 2 – Production & Report ===';
+    CALL proc_balance_nova_production_hours(8.0, v_adj);
+    RAISE NOTICE 'Production rows rebalanced: %', v_adj;
+    FOR v_rec IN
+        SELECT log_id, e_id, v_id, old_hours, new_hours
+        FROM production_hours_log ORDER BY logged_at DESC LIMIT 10
+    LOOP
+        RAISE NOTICE '  log=% e=% v=% %.2fh→%.2fh',
+            v_rec.log_id, v_rec.e_id, v_rec.v_id,
+            v_rec.old_hours, v_rec.new_hours;
+    END LOOP;
+    RAISE NOTICE '=== Done ===';
+END;
+$$;
+```
+
+**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של FETCH ALL + פלט NOTICE
+
+**[View main_production_and_report.sql](./Stage%204/main_production_and_report.sql)**
+
+
+## Programming Elements Matrix
+
+| Element | fn_get_low_stock | fn_restock | proc_sync | proc_balance | Trigger audit | Trigger status |
+|:--------|:----------------:|:----------:|:---------:|:------------:|:-------------:|:--------------:|
+| Explicit cursor | ✓ | | ✓ | ✓ | | |
+| Implicit cursor (FOR) | | ✓ | ✓ | ✓ | | |
+| REF CURSOR | ✓ | | | | | |
+| DML (INSERT/UPDATE) | | ✓ | ✓ | ✓ | ✓ | |
+| IF / branches | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Loops | ✓ | ✓ | ✓ | ✓ | | |
+| EXCEPTION | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| RECORD | ✓ | ✓ | ✓ | ✓ | | |
+
+
+## Backup & Git Tag (Stage 4)
+
+* **גיבוי:** לאחר התקנה והרצת התוכניות – צרו `backup4.sql` (Plain) מ-pgAdmin:
+  `Right-click DB → Backup → Format: Plain → File: backup4.sql`
+* **תג Git (חובה):**
+```bash
+git add "Stage 4/"
+git commit -m "Stage 4: PL/pgSQL - functions, procedures, triggers, main programs"
+git tag -a stage-4 -m "ClothoHub – Stage 4 PL/pgSQL"
+git push origin main --tags
+```
+
+> **הערה:** טריגר קיים משלב 1 (`trg_refresh_stock_order_totals` על `ORDER_ITEMS`) נשאר פעיל ומשלים את עדכון סכומי ההזמנה.
+
+
+## Stage 4 Files
+
+| File | Description |
+|:-----|:------------|
+| **[AlterTable.sql](./Stage%204/AlterTable.sql)** | טבלאות לוג: `variant_audit_log`, `replenishment_log`, `production_hours_log` |
+| **[fn_get_low_stock_report.sql](./Stage%204/fn_get_low_stock_report.sql)** | פונקציה 1 – מחזירה REF CURSOR של מלאי נמוך (כולל `REQUIRED`) |
+| **[fn_restock_low_inventory.sql](./Stage%204/fn_restock_low_inventory.sql)** | פונקציה 2 – מילוי מלאי אוטומטי + רישום ב-`replenishment_log` |
+| **[proc_sync_delivered_orders.sql](./Stage%204/proc_sync_delivered_orders.sql)** | פרוצדורה 1 – `Shipped`→`Delivered` + קליטת מלאי מהזמנה |
+| **[proc_balance_nova_production_hours.sql](./Stage%204/proc_balance_nova_production_hours.sql)** | פרוצדורה 2 – איזון שעות `WORKS_ON` למותג Nova |
+| **[trg_product_variant_audit.sql](./Stage%204/trg_product_variant_audit.sql)** | טריגר **UPDATE** על `PRODUCT_VARIANTS` → `variant_audit_log` |
+| **[trg_stock_order_status_guard.sql](./Stage%204/trg_stock_order_status_guard.sql)** | טריגר **INSERT/UPDATE** על `STOCK_ORDERS` – ולידציית סטטוס |
+| **[main_inventory_operations.sql](./Stage%204/main_inventory_operations.sql)** | תוכנית ראשית 1 – קוראת לפונקציה 2 + פרוצדורה 1 |
+| **[main_production_and_report.sql](./Stage%204/main_production_and_report.sql)** | תוכנית ראשית 2 – קוראת לפונקציה 1 (REF CURSOR) + פרוצדורה 2 |
+| **[install_stage4.sql](./Stage%204/install_stage4.sql)** | סקריפט התקנה מרוכז (psql `\i`) |
+| **[Report_Stage4.md](./Stage%204/Report_Stage4.md)** | דוח שלב ד – תיאור, קוד, מקום לצילומי מסך |
+| **[backup4](./Stage%204/backup4/)** | גיבוי מעודכן (`backup4.sql`) + הוראות |
+
+
+## Installation Order
+
+הריצו את הקבצים **בסדר הבא** (pgAdmin Query Tool – קובץ אחר קובץ, או `psql` עם `install_stage4.sql`):
+
+1. `AlterTable.sql`
+2. `fn_get_low_stock_report.sql`
+3. `fn_restock_low_inventory.sql`
+4. `proc_sync_delivered_orders.sql`
+5. `proc_balance_nova_production_hours.sql`
+6. `trg_product_variant_audit.sql`
+7. `trg_stock_order_status_guard.sql`
+8. `main_inventory_operations.sql` (הוכחה)
+9. `main_production_and_report.sql` (הוכחה)
+
+**דרישות:** מסד משולב (שלב 3), כולל `EMPLOYEE`, `MATERIAL`, `WORKS_ON`, `REQUIRED`, מוצרי Nova במחסן 16.
+
+
+## Schema Changes (AlterTable)
+
+נוספו שלוש טבלאות לוג לתמיכה ב-DML ובטריגרים:
+
+```sql
+-- variant_audit_log   – רישום שינויי מלאי (טריגר UPDATE)
+-- replenishment_log   – רישום מילוי מלאי (פונקציה 2)
+-- production_hours_log – רישום שינוי שעות ייצור (פרוצדורה 2)
+```
+
+**[View AlterTable.sql](./Stage%204/AlterTable.sql)**
+
+
+## Functions
+
+### Function 1 — `fn_get_low_stock_report(p_threshold, p_w_id)`
+
+**תיאור:** מחזירה `REFCURSOR` בשם `low_stock_cur` עם וריאציות מתחת לסף. אופציונלי: סינון לפי `w_id`. משתמשת ב-**cursor מפורש** לספירה, ב-**RECORD**, ב-**EXCEPTION** (מחסן לא קיים / סף לא תקין), ומצרפת סכום חומרי גלם מ-`REQUIRED`.
+
+**שימוש (באותה transaction):**
+```sql
+BEGIN;
+SELECT fn_get_low_stock_report(50, 16);
+FETCH ALL FROM low_stock_cur;
+COMMIT;
+```
+
+**GUI:** מסך "Inventory Alerts" – דוח מלאי נמוך לפי מחסן.
+
+
+### Function 2 — `fn_restock_low_inventory(p_threshold, p_add_qty, p_max_updates, p_brand)`
+
+**תיאור:** **לולאת FOR** (cursor מרומז) על וריאציות חלשות; `UPDATE` ל-`PRODUCT_VARIANTS`; `INSERT` ל-`replenishment_log`. מחזירה מספר העדכונים שבוצעו.
+
+**דוגמה:**
+```sql
+SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
+```
+
+**GUI:** מילוי מלאי אוטומטי לאחר התראת Low Stock.
+
+
+## Procedures
+
+### Procedure 1 — `proc_sync_delivered_orders(INOUT p_orders_updated, INOUT p_units_received)`
+
+**תיאור:** **Cursor מפורש** על הזמנות `Shipped` שעבר מועד האספקה; מעדכן סטטוס ל-`Delivered`; מוסיף כמויות מפריטי ההזמנה למלאי הווריאציות.
+
+**קריאה:**
+```sql
+DO $$
+DECLARE o INT := 0; u INT := 0;
+BEGIN
+  CALL proc_sync_delivered_orders(o, u);
+  RAISE NOTICE 'orders=%, units=%', o, u;
+END;
+$$;
+```
+
+**GUI:** סנכרון לוגיסטי אחרי אספקה.
+
+
+### Procedure 2 — `proc_balance_nova_production_hours(p_target_hours_per_variant, INOUT p_rows_adjusted)`
+
+**תיאור:** מאזנת שעות ב-`WORKS_ON` לפי `work_time` של ווריאציות **Nova**, רושמת ב-`production_hours_log`, ומעדכנת `work_time` מצטבר.
+
+**GUI:** מסך "Production Planning" – איזון עומס עובדים.
+
+
+## Triggers
+
+### Trigger 1 (UPDATE) — `trg_audit_variant_stock_change` on `PRODUCT_VARIANTS`
+
+**תיאור:** אחרי שינוי `quantity_on_hand` או `last_date` – שורה ב-`variant_audit_log` עם סיבה (`Stock increase` / `decrease`).
+
+**[View trg_product_variant_audit.sql](./Stage%204/trg_product_variant_audit.sql)**
+
+
+### Trigger 2 (INSERT + UPDATE) — `trg_guard_stock_order_status` on `STOCK_ORDERS`
+
+**תיאור:** ממלא `expected_delivery` ב-INSERT; חוסם מעברי סטטוס לא חוקיים ב-UPDATE (למשל `Pending`→`Delivered` ישירות).
+
+**בדיקת חריגה:**
+```sql
+UPDATE stock_orders SET order_status = 'Delivered'
+WHERE order_id = (SELECT order_id FROM stock_orders WHERE order_status = 'Pending' LIMIT 1);
+-- ERROR: Order must be Shipped before Delivered
+```
+
+**[View trg_stock_order_status_guard.sql](./Stage%204/trg_stock_order_status_guard.sql)**
+
+
+## Main Programs
+
+| Program | Calls |
+|:--------|:------|
+| **[main_inventory_operations.sql](./Stage%204/main_inventory_operations.sql)** | `fn_restock_low_inventory` + `proc_sync_delivered_orders` |
+| **[main_production_and_report.sql](./Stage%204/main_production_and_report.sql)** | `fn_get_low_stock_report` (FETCH) + `proc_balance_nova_production_hours` |
+
+
+## Programming Elements Matrix
+
+| Element | fn_get_low_stock | fn_restock | proc_sync | proc_balance | Trigger audit | Trigger status |
+|:--------|:----------------:|:----------:|:---------:|:------------:|:-------------:|:--------------:|
+| Explicit cursor | ✓ | | ✓ | ✓ | | |
+| Implicit cursor (FOR) | | ✓ | ✓ | ✓ | | |
+| REF CURSOR | ✓ | | | | | |
+| DML (INSERT/UPDATE) | | ✓ | ✓ | ✓ | ✓ | |
+| IF / branches | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Loops | ✓ | ✓ | ✓ | ✓ | | |
+| EXCEPTION | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| RECORD | ✓ | ✓ | ✓ | ✓ | | |
+
+
+## Backup & Git Tag (Stage 4)
+
+* **גיבוי:** לאחר התקנה והרצת התוכניות – צרו `backup4.sql` (Plain) לפי [הוראות הגיבוי](./Stage%204/backup4/BACKUP_INSTRUCTIONS.md).
+* **דוח:** [Report_Stage4.md](./Stage%204/Report_Stage4.md) – יש להשלים צילומי מסך של הרצות והוכחות.
+* **תג Git (חובה):**
+```bash
+git tag -a stage-4 -m "ClothoHub – Stage 4 PL/pgSQL"
+git push origin main --tags
+```
+
+> **הערה:** טריגר קיים משלב 1 (`trg_refresh_stock_order_totals` על `ORDER_ITEMS`) נשאר פעיל ומשלים את עדכון סכומי ההזמנה.
