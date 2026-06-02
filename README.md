@@ -1885,10 +1885,11 @@ SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
 ```
 <img width="1952" height="1203" alt="image" src="https://github.com/user-attachments/assets/eafad0fd-a6bc-494b-a537-a5842a05dbc2" />
 
-SELECT * FROM replenishment_log ORDER BY replenished_at DESC LIMIT 5;
+```sql
+SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
 ```
 
-**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של קריאת הפונקציה + שאילתה על replenishment_log
+**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של התוצאה מ-replenishment_log
 
 **GUI:** מילוי מלאי אוטומטי לאחר התראת Low Stock.
 
