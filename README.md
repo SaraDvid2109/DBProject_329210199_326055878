@@ -1670,38 +1670,32 @@ Ensuring data safety after integration is complete.
 
 ```sql
 CREATE TABLE IF NOT EXISTS variant_audit_log (
-    log_id          SERIAL PRIMARY KEY,
-    v_id            NUMERIC(10)     NOT NULL,
-    changed_at      TIMESTAMP       NOT NULL DEFAULT NOW(),
-    old_quantity    NUMERIC(5),
-    new_quantity    NUMERIC(5),
-    old_last_date   DATE,
-    new_last_date   DATE,
-    change_reason   VARCHAR(50),
-    changed_by      VARCHAR(100) DEFAULT CURRENT_USER
+    audit_id      SERIAL PRIMARY KEY,
+    v_id          NUMERIC(10) NOT NULL,
+    old_qty       NUMERIC(5),
+    new_qty       NUMERIC(5),
+    old_date      DATE,
+    new_date      DATE,
+    changed_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    change_reason VARCHAR(200)
 );
 
 CREATE TABLE IF NOT EXISTS replenishment_log (
-    log_id          SERIAL PRIMARY KEY,
-    v_id            NUMERIC(10)     NOT NULL,
-    p_id            NUMERIC(5),
-    brand           VARCHAR(50),
-    replenished_at  TIMESTAMP       NOT NULL DEFAULT NOW(),
-    old_quantity    NUMERIC(5),
-    added_qty       NUMERIC(5),
-    new_quantity    NUMERIC(5),
-    threshold_used  NUMERIC(5)
+    log_id     SERIAL PRIMARY KEY,
+    v_id       NUMERIC(10) NOT NULL,
+    qty_before NUMERIC(5),
+    qty_added  NUMERIC(5) NOT NULL,
+    qty_after  NUMERIC(5),
+    logged_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS production_hours_log (
-    log_id          SERIAL PRIMARY KEY,
-    e_id            INTEGER         NOT NULL,
-    v_id            NUMERIC(10)     NOT NULL,
-    logged_at       TIMESTAMP       NOT NULL DEFAULT NOW(),
-    old_hours       NUMERIC(5,2),
-    new_hours       NUMERIC(5,2),
-    target_hours    NUMERIC(5,2),
-    adjustment_note VARCHAR(200)
+    log_id      SERIAL PRIMARY KEY,
+    e_id        INTEGER NOT NULL,
+    v_id        NUMERIC(10) NOT NULL,
+    old_hours   NUMERIC(5,2),
+    new_hours   NUMERIC(5,2),
+    adjusted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
 
@@ -1840,7 +1834,7 @@ BEGIN
         FROM   PRODUCT_VARIANTS pv
         JOIN   PRODUCTS p ON pv.p_id = p.p_id
         WHERE  pv.quantity_on_hand < p_threshold
-          AND  (p_brand IS NULL OR p.p_brand = p_brand)
+          AND  (fn_restock_low_inventory.p_brand IS NULL OR p.p_brand = fn_restock_low_inventory.p_brand)
         ORDER BY pv.quantity_on_hand ASC
     LOOP
         EXIT WHEN v_updated >= p_max_updates;
@@ -1850,11 +1844,8 @@ BEGIN
         SET    quantity_on_hand = v_new_qty,
                last_date        = CURRENT_DATE
         WHERE  v_id = v_rec.v_id;
-        INSERT INTO replenishment_log
-            (v_id, p_id, brand, old_quantity, added_qty, new_quantity, threshold_used)
-        VALUES
-            (v_rec.v_id, v_rec.p_id, v_rec.p_brand,
-             v_old_qty, p_add_qty, v_new_qty, p_threshold);
+        INSERT INTO replenishment_log (v_id, qty_before, qty_added, qty_after)
+        VALUES (v_rec.v_id, v_old_qty, p_add_qty, v_new_qty);
         v_updated := v_updated + 1;
         IF v_updated % 10 = 0 THEN
             RAISE NOTICE 'fn_restock_low_inventory: % variants restocked so far...', v_updated;
@@ -1879,7 +1870,7 @@ $$;
 SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
 -- Result: 47   (example – 47 Nova variants were restocked)
 
-SELECT * FROM replenishment_log ORDER BY replenished_at DESC LIMIT 5;
+SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
 ```
 
 **הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של קריאת הפונקציה + שאילתה על replenishment_log
@@ -1984,73 +1975,95 @@ $$;
 **קוד הפרוצדורה:**
 ```sql
 CREATE OR REPLACE PROCEDURE proc_balance_nova_production_hours(
-    IN    p_target_hours_per_variant  NUMERIC(5,2) DEFAULT 8.0,
-    INOUT p_rows_adjusted             INTEGER      DEFAULT 0
+    IN  p_target_hours_per_variant NUMERIC DEFAULT 8.0,
+    INOUT p_rows_adjusted INTEGER DEFAULT 0
 )
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    CURSOR c_nova IS
-        SELECT w.e_id, w.v_id, w.hours AS current_hours,
-               pv.work_time AS current_work_time, p.p_name
-        FROM   WORKS_ON w
-        JOIN   PRODUCT_VARIANTS pv ON pv.v_id = w.v_id
-        JOIN   PRODUCTS p          ON p.p_id  = pv.p_id
-        WHERE  p.p_brand = 'Nova'
-        FOR UPDATE OF w;
-    v_row             RECORD;
-    v_deviation       NUMERIC(5,2);
-    v_new_work_time   NUMERIC(10,2);
-    v_note            VARCHAR(200);
+    v_link        RECORD;
+    v_new_hours   NUMERIC(5,2);
+    v_nova_cnt    INTEGER;
+    v_assign_cur  CURSOR FOR
+        SELECT
+            w.e_id,
+            w.v_id,
+            w.hours AS current_hours,
+            e.e_name,
+            p.p_name,
+            v.work_time
+        FROM works_on w
+        JOIN employee e          ON w.e_id = e.e_id
+        JOIN product_variants v  ON w.v_id = v.v_id
+        JOIN products p          ON v.p_id = p.p_id
+        WHERE p.p_brand = 'Nova';
+
 BEGIN
-    p_rows_adjusted := 0;
-    IF p_target_hours_per_variant <= 0 THEN
-        RAISE EXCEPTION 'Target hours must be positive, got %', p_target_hours_per_variant;
+    IF p_target_hours_per_variant IS NULL OR p_target_hours_per_variant <= 0 THEN
+        RAISE EXCEPTION 'p_target_hours_per_variant must be positive';
     END IF;
-    OPEN c_nova;
+
+    SELECT COUNT(*) INTO v_nova_cnt
+    FROM works_on w
+    JOIN product_variants v ON w.v_id = v.v_id
+    JOIN products p ON v.p_id = p.p_id
+    WHERE p.p_brand = 'Nova';
+
+    IF v_nova_cnt = 0 THEN
+        RAISE NOTICE 'proc_balance_nova_production_hours: no Nova WORKS_ON rows';
+        RETURN;
+    END IF;
+
+    p_rows_adjusted := 0;
+
+    OPEN v_assign_cur;
     LOOP
-        FETCH c_nova INTO v_row;
+        FETCH v_assign_cur INTO v_link;
         EXIT WHEN NOT FOUND;
-        IF v_row.current_hours IS NULL OR v_row.current_hours = 0 THEN
-            v_deviation := 100;
+
+        IF v_link.work_time IS NOT NULL AND v_link.work_time > 0 THEN
+            v_new_hours := ROUND(
+                LEAST(p_target_hours_per_variant * (v_link.work_time / 10.0), 40.0),
+                2
+            );
         ELSE
-            v_deviation := ABS(v_row.current_hours - p_target_hours_per_variant)
-                           / p_target_hours_per_variant * 100;
+            v_new_hours := p_target_hours_per_variant;
         END IF;
-        IF v_deviation > 10 THEN
-            IF v_row.current_hours < p_target_hours_per_variant THEN
-                v_note := FORMAT('Under-allocated: %.2f h → %.2f h (%.1f%% below target)',
-                                 v_row.current_hours, p_target_hours_per_variant, v_deviation);
-            ELSE
-                v_note := FORMAT('Over-allocated: %.2f h → %.2f h (%.1f%% above target)',
-                                 v_row.current_hours, p_target_hours_per_variant, v_deviation);
-            END IF;
-            UPDATE WORKS_ON SET hours = p_target_hours_per_variant WHERE CURRENT OF c_nova;
-            v_new_work_time := COALESCE(v_row.current_work_time, 0)
-                               - COALESCE(v_row.current_hours, 0)
-                               + p_target_hours_per_variant;
-            UPDATE PRODUCT_VARIANTS SET work_time = v_new_work_time WHERE v_id = v_row.v_id;
-            INSERT INTO production_hours_log
-                (e_id, v_id, old_hours, new_hours, target_hours, adjustment_note)
-            VALUES
-                (v_row.e_id, v_row.v_id, v_row.current_hours,
-                 p_target_hours_per_variant, p_target_hours_per_variant, v_note);
+
+        IF v_link.current_hours IS DISTINCT FROM v_new_hours THEN
+            INSERT INTO production_hours_log (e_id, v_id, old_hours, new_hours)
+            VALUES (v_link.e_id, v_link.v_id, v_link.current_hours, v_new_hours);
+
+            UPDATE works_on
+            SET hours = v_new_hours
+            WHERE e_id = v_link.e_id
+              AND v_id = v_link.v_id;
+
             p_rows_adjusted := p_rows_adjusted + 1;
-        ELSE
-            RAISE NOTICE 'e_id=% v_id=% within tolerance (%.1f%%), skipped.',
-                v_row.e_id, v_row.v_id, v_deviation;
         END IF;
     END LOOP;
-    CLOSE c_nova;
-    IF p_rows_adjusted = 0 THEN
-        RAISE NOTICE 'All assignments within ±10%% of target. No changes.';
-    ELSE
-        RAISE NOTICE '% assignment(s) rebalanced to %.2f h/variant.',
-            p_rows_adjusted, p_target_hours_per_variant;
-    END IF;
+    CLOSE v_assign_cur;
+
+    -- Sync aggregated work_time on variants (implicit cursor aggregate + DML)
+    FOR v_link IN
+        SELECT v.v_id, SUM(w.hours) AS total_hours
+        FROM product_variants v
+        JOIN works_on w ON v.v_id = w.v_id
+        JOIN products p ON v.p_id = p.p_id
+        WHERE p.p_brand = 'Nova'
+        GROUP BY v.v_id
+    LOOP
+        UPDATE product_variants
+        SET work_time = ROUND(v_link.total_hours, 2)
+        WHERE v_id = v_link.v_id;
+    END LOOP;
+
+    RAISE NOTICE 'proc_balance_nova_production_hours: adjusted % assignment(s)', p_rows_adjusted;
+
 EXCEPTION
     WHEN OTHERS THEN
-        RAISE EXCEPTION 'proc_balance_nova_production_hours: unexpected error – %', SQLERRM;
+        RAISE NOTICE 'proc_balance_nova_production_hours error: %', SQLERRM;
+        RAISE;
 END;
 $$;
 ```
@@ -2099,7 +2112,7 @@ BEGIN
         RETURN NEW;
     END IF;
     INSERT INTO variant_audit_log
-        (v_id, old_quantity, new_quantity, old_last_date, new_last_date, change_reason)
+        (v_id, old_qty, new_qty, old_date, new_date, change_reason)
     VALUES
         (NEW.v_id, OLD.quantity_on_hand, NEW.quantity_on_hand,
          OLD.last_date, NEW.last_date, v_reason);
@@ -2235,12 +2248,12 @@ BEGIN
     RAISE NOTICE 'Delivered: % orders, % units', v_orders_updated, v_units_received;
     -- Step 3: Log summary
     FOR v_rec IN
-        SELECT log_id, v_id, brand, old_quantity, new_quantity
-        FROM replenishment_log ORDER BY replenished_at DESC LIMIT 10
+        SELECT log_id, v_id, qty_before, qty_after
+        FROM replenishment_log ORDER BY logged_at DESC LIMIT 10
     LOOP
-        RAISE NOTICE '  log=% v_id=% brand=% %→%',
-            v_rec.log_id, v_rec.v_id, v_rec.brand,
-            v_rec.old_quantity, v_rec.new_quantity;
+        RAISE NOTICE '  log=% v_id=% %->%',
+            v_rec.log_id, v_rec.v_id,
+            v_rec.qty_before, v_rec.qty_after;
     END LOOP;
     RAISE NOTICE '=== Done ===';
 END;

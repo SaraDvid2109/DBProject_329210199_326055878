@@ -41,7 +41,7 @@ BEGIN
         FROM product_variants pv
         JOIN products p ON pv.p_id = p.p_id
         WHERE pv.quantity_on_hand < p_threshold
-          AND (p_brand IS NULL OR p.p_brand = p_brand)
+          AND (fn_restock_low_inventory.p_brand IS NULL OR p.p_brand = fn_restock_low_inventory.p_brand)
         ORDER BY pv.quantity_on_hand ASC, pv.v_id
         LIMIT p_max_updates
     LOOP
