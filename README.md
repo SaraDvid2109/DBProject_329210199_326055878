@@ -1629,14 +1629,14 @@ Ensuring data safety after integration is complete.
 | File | Description |
 |:-----|:------------|
 | **[AlterTable.sql](./Stage%204/AlterTable.sql)** | טבלאות לוג: `variant_audit_log`, `replenishment_log`, `production_hours_log` |
-| **[fn_get_low_stock_report.sql](./Stage%204/fn_get_low_stock_report.sql)** | פונקציה 1 – מחזירה REF CURSOR של מלאי נמוך (כולל `REQUIRED`) |
-| **[fn_restock_low_inventory.sql](./Stage%204/fn_restock_low_inventory.sql)** | פונקציה 2 – מילוי מלאי אוטומטי + רישום ב-`replenishment_log` |
-| **[proc_sync_delivered_orders.sql](./Stage%204/proc_sync_delivered_orders.sql)** | פרוצדורה 1 – `Shipped`→`Delivered` + קליטת מלאי מהזמנה |
-| **[proc_balance_nova_production_hours.sql](./Stage%204/proc_balance_nova_production_hours.sql)** | פרוצדורה 2 – איזון שעות `WORKS_ON` למותג Nova |
+| **[fn_get_low_stock_report.sql](./Stage%204/fn_get_low_stock_report.sql)** | פונקציה 1 - מחזירה REF CURSOR של מלאי נמוך (כולל `REQUIRED`) |
+| **[fn_restock_low_inventory.sql](./Stage%204/fn_restock_low_inventory.sql)** | פונקציה 2 - מילוי מלאי אוטומטי + רישום ב -`replenishment_log` |
+| **[proc_sync_delivered_orders.sql](./Stage%204/proc_sync_delivered_orders.sql)** | פרוצדורה 1 - `Shipped`→`Delivered` + קליטת מלאי מהזמנה |
+| **[proc_balance_nova_production_hours.sql](./Stage%204/proc_balance_nova_production_hours.sql)** | פרוצדורה 2 - איזון שעות `WORKS_ON` למותג Nova |
 | **[trg_product_variant_audit.sql](./Stage%204/trg_product_variant_audit.sql)** | טריגר **UPDATE** על `PRODUCT_VARIANTS` → `variant_audit_log` |
 | **[trg_stock_order_status_guard.sql](./Stage%204/trg_stock_order_status_guard.sql)** | טריגר **INSERT/UPDATE** על `STOCK_ORDERS` – ולידציית סטטוס |
-| **[main_inventory_operations.sql](./Stage%204/main_inventory_operations.sql)** | תוכנית ראשית 1 – קוראת לפונקציה 2 + פרוצדורה 1 |
-| **[main_production_and_report.sql](./Stage%204/main_production_and_report.sql)** | תוכנית ראשית 2 – קוראת לפונקציה 1 (REF CURSOR) + פרוצדורה 2 |
+| **[main_inventory_operations.sql](./Stage%204/main_inventory_operations.sql)** | תוכנית ראשית 1 - קוראת לפונקציה 2 + פרוצדורה 1 |
+| **[main_production_and_report.sql](./Stage%204/main_production_and_report.sql)** | תוכנית ראשית 2 - קוראת לפונקציה 1 (REF CURSOR) + פרוצדורה 2 |
 | **[install_stage4.sql](./Stage%204/install_stage4.sql)** | סקריפט התקנה מרוכז (psql `\i`) |
 | **[backup4](./Stage%204/backup4/)** | גיבוי מעודכן (`backup4.sql`) + הוראות |
 
@@ -1714,7 +1714,7 @@ CREATE TABLE IF NOT EXISTS production_hours_log (
 
 ## Functions
 
-### Function 1 — `fn_get_low_stock_report(p_threshold, p_w_id)`
+### Function 1 - `fn_get_low_stock_report(p_threshold, p_w_id)`
 
 **תיאור מילולי:**
 פונקציה זו סורקת את טבלת `PRODUCT_VARIANTS` ומחזירה **REF CURSOR** בשם `low_stock_cur` המכיל את כל הווריאציות שכמותן במלאי נמוכה מסף (`p_threshold`) שהועבר כפרמטר. ניתן לסנן תוצאות למחסן ספציפי באמצעות `p_w_id` (ערך NULL = כל המחסנים).
@@ -1805,7 +1805,7 @@ COMMIT;
 
 <img width="1581" height="649" alt="image" src="https://github.com/user-attachments/assets/c83b9ddd-b284-4679-81e2-a2c377863bb6" />
 
-**GUI:** מסך "Inventory Alerts" – דוח מלאי נמוך לפי מחסן.
+**GUI:** מסך "Inventory Alerts" - דוח מלאי נמוך לפי מחסן.
 
 
 ### Function 2 — `fn_restock_low_inventory(p_threshold, p_add_qty, p_max_updates, p_brand)`
