@@ -1889,7 +1889,29 @@ SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
 SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
 ```
 
-**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של התוצאה מ-replenishment_log
+**הוכחת הרצה — Function 2:**
+
+**שלב 1 — לפני ההרצה** (ספירת ווריאציות Nova מתחת ל-40 יחידות):
+```sql
+SELECT COUNT(*) AS low_stock_nova
+FROM product_variants pv
+JOIN products p ON pv.p_id = p.p_id
+WHERE p.p_brand = 'Nova'
+  AND pv.quantity_on_hand < 40;
+```
+> 📸 **צלמי** — המספר לפני המילוי
+
+**שלב 2 — הרצת הפונקציה:**
+```sql
+SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
+```
+> 📸 **צלמי** — המספר שמוחזר (כמה ווריאציות עודכנו)
+
+**שלב 3 — אחרי ההרצה** (וידוא שהלוג נכתב ושהמלאי עלה):
+```sql
+SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
+```
+> 📸 **צלמי** — שורות הלוג עם qty_before ו-qty_after
 
 **GUI:** מילוי מלאי אוטומטי לאחר התראת Low Stock.
 
