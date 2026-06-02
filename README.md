@@ -1643,7 +1643,7 @@ Ensuring data safety after integration is complete.
 
 ## Installation Order
 
-הריצו את הקבצים **בסדר הבא** (pgAdmin Query Tool – קובץ אחר קובץ, או `psql` עם `install_stage4.sql`):
+הריצו את הקבצים **בסדר הבא** (pgAdmin Query Tool - קובץ אחר קובץ, או `psql` עם `install_stage4.sql`):
 
 1. `AlterTable.sql`
 2. `fn_get_low_stock_report.sql`
@@ -1808,7 +1808,7 @@ COMMIT;
 **GUI:** מסך "Inventory Alerts" - דוח מלאי נמוך לפי מחסן.
 
 
-### Function 2 — `fn_restock_low_inventory(p_threshold, p_add_qty, p_max_updates, p_brand)`
+### Function 2 - `fn_restock_low_inventory(p_threshold, p_add_qty, p_max_updates, p_brand)`
 
 **תיאור מילולי:**
 פונקציה זו סורקת את `PRODUCT_VARIANTS` ומוצאת כל ווריאציה שכמות המלאי שלה נמוכה מ-`p_threshold`. לכל ווריאציה כזו היא מוסיפה `p_add_qty` יחידות (עד לתקרת `p_max_updates`), מעדכנת את `last_date` להיום, ומתעדת כל שינוי ב-`replenishment_log`. הפונקציה מחזירה את מספר הווריאציות שעודכנו.
@@ -1889,29 +1889,7 @@ SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
 SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
 ```
 
-**הוכחת הרצה — בדיקת Function 2:**
-
-**שלב 1 — לפני ההרצה (ספירת ווריאציות מתחת ל-40 של Nova):**
-```sql
-SELECT COUNT(*) AS low_stock_nova
-FROM product_variants pv
-JOIN products p ON pv.p_id = p.p_id
-WHERE p.p_brand = 'Nova'
-  AND pv.quantity_on_hand < 40;
-```
-> 📸 **צלמי** — מספר הווריאציות לפני המילוי
-
-**שלב 2 — הרצת הפונקציה:**
-```sql
-SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
-```
-> 📸 **צלמי** — המספר שמוחזר (כמה ווריאציות עודכנו)
-
-**שלב 3 — אחרי ההרצה (וידוא שהלוג נכתב):**
-```sql
-SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
-```
-> 📸 **צלמי** — שורות הלוג עם qty_before ו-qty_after
+**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של התוצאה מ-replenishment_log
 
 **GUI:** מילוי מלאי אוטומטי לאחר התראת Low Stock.
 
@@ -1985,6 +1963,8 @@ END;
 $$;
 ```
 
+<img width="1339" height="817" alt="image" src="https://github.com/user-attachments/assets/5899705c-0956-4b1e-8656-1a4cc1d0dbda" />
+
 **קריאה:**
 
 **שלב 1 — לפני ההרצה (הזמנות Shipped שעבר מועד האספקה שלהן):**
@@ -2010,22 +1990,13 @@ BEGIN
 END;
 $$;
 ```
-> 📸 **צלמי** — הודעת ה-NOTICE עם מספר ההזמנות והיחידות
 
-**שלב 3 — אחרי ההרצה (הזמנות עברו ל-Delivered):**
-```sql
-SELECT order_id, order_status, expected_delivery
-FROM stock_orders
-WHERE order_status = 'Delivered'
-ORDER BY order_id DESC
-LIMIT 10;
-```
-> 📸 **צלמי** — ההזמנות כעת במצב Delivered
+**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך לפני ואחרי (STOCK_ORDERS + PRODUCT_VARIANTS)
 
 **GUI:** סנכרון לוגיסטי אחרי אספקה.
 
 
-### Procedure 2 — `proc_balance_nova_production_hours(p_target_hours_per_variant, INOUT p_rows_adjusted)`
+### Procedure 2 - `proc_balance_nova_production_hours(p_target_hours_per_variant, INOUT p_rows_adjusted)`
 
 **תיאור מילולי:**
 פרוצדורה זו עוברת על כל שורות `WORKS_ON` של ווריאציות מותג **Nova**. לכל הקצאת (עובד, ווריאציה) שסטיית השעות מהיעד עולה על 10%, היא מעדכנת את השעות ל-`p_target_hours_per_variant`, מעדכנת את `work_time` המצטבר ב-`PRODUCT_VARIANTS`, ומתעדת את השינוי ב-`production_hours_log`.
