@@ -2380,41 +2380,57 @@ LIMIT 5;
 
 ### Main Program 1 - `main_inventory_operations.sql`
 
-**תיאור:** קוראת ל-**Function 2** (`fn_restock_low_inventory`) ול-**Procedure 1** (`proc_sync_delivered_orders`), ואז מדפיסה סיכום של `replenishment_log`.
+**תיאור:** קוראת ל-**Function 2** (`fn_restock_low_inventory`) ול-**Procedure 1** (`proc_sync_delivered_orders`), ואז מציגה סיכום של `replenishment_log` ו-`variant_audit_log`.
 
 | Step | Call | Purpose |
 |:-----|:-----|:--------|
-| 1 | `fn_restock_low_inventory(40, 15, 200, NULL)` | ממלאת כל ווריאציה מתחת ל-40 יחידות ב-15 יחידות |
+| Before | `COUNT` low-stock Nova variants | מצב לפני |
+| 1 | `fn_restock_low_inventory(40, 15, 100, 'Nova')` | ממלאת ווריאציות Nova מתחת ל-40 יחידות |
 | 2 | `proc_sync_delivered_orders(v_orders, v_units)` | מסנכרנת הזמנות Shipped שאחר מועד האספקה |
-| 3 | Log summary | מדפיסה 10 רשומות אחרונות מ-`replenishment_log` |
+| After | `replenishment_log` + `variant_audit_log` | מציגה תוצאות |
 
 ```sql
+-- Main Program 1: Inventory operations
+-- Invokes: fn_restock_low_inventory + proc_sync_delivered_orders
+
+-- --- Before: sample low-stock count (Nova / warehouse 16) ---
+SELECT COUNT(*) AS low_stock_nova_seattle
+FROM product_variants pv
+JOIN products p ON pv.p_id = p.p_id
+WHERE p.p_brand = 'Nova'
+  AND pv.w_id = 16
+  AND pv.quantity_on_hand < 40;
+
+-- --- Function: restock low Nova inventory ---
+SELECT fn_restock_low_inventory(
+    p_threshold   := 40,
+    p_add_qty     := 15,
+    p_max_updates := 100,
+    p_brand       := 'Nova'
+) AS variants_restocked;
+
+-- --- Procedure: sync overdue Shipped → Delivered + receive stock ---
 DO $$
 DECLARE
-    v_restocked       INTEGER;
-    v_orders_updated  INTEGER := 0;
-    v_units_received  INTEGER := 0;
-    v_rec             RECORD;
+    v_orders INTEGER := 0;
+    v_units  INTEGER := 0;
 BEGIN
-    RAISE NOTICE '=== MAIN PROGRAM 1 – Inventory Operations ===';
-    -- Step 1: Auto-restock
-    SELECT fn_restock_low_inventory(40, 15, 200, NULL) INTO v_restocked;
-    RAISE NOTICE 'Restocked: % variants', v_restocked;
-    -- Step 2: Sync delivered
-    CALL proc_sync_delivered_orders(v_orders_updated, v_units_received);
-    RAISE NOTICE 'Delivered: % orders, % units', v_orders_updated, v_units_received;
-    -- Step 3: Log summary
-    FOR v_rec IN
-        SELECT log_id, v_id, qty_before, qty_after
-        FROM replenishment_log ORDER BY logged_at DESC LIMIT 10
-    LOOP
-        RAISE NOTICE '  log=% v_id=% %->%',
-            v_rec.log_id, v_rec.v_id,
-            v_rec.qty_before, v_rec.qty_after;
-    END LOOP;
-    RAISE NOTICE '=== Done ===';
+    CALL proc_sync_delivered_orders(v_orders, v_units);
+    RAISE NOTICE 'proc_sync_delivered_orders: orders=%, units received=%', v_orders, v_units;
 END;
 $$;
+
+-- --- After: replenishment log tail ---
+SELECT *
+FROM replenishment_log
+ORDER BY log_id DESC
+LIMIT 10;
+
+-- --- Audit log (trigger fires on UPDATE above) ---
+SELECT *
+FROM variant_audit_log
+ORDER BY audit_id DESC
+LIMIT 10;
 ```
 
 **הוכחת הרצה - Main Program 1:**
@@ -2467,40 +2483,52 @@ SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
 
 ### Main Program 2 — `main_production_and_report.sql`
 
-**תיאור:** קוראת ל-**Function 1** (`fn_get_low_stock_report` דרך REF CURSOR) ול-**Procedure 2** (`proc_balance_nova_production_hours`), ומדפיסה סיכום.
+**תיאור:** קוראת ל-**Function 1** (`fn_get_low_stock_report` דרך REF CURSOR) ול-**Procedure 2** (`proc_balance_nova_production_hours`), ומציגה סיכום.
 
 | Step | Call | Purpose |
 |:-----|:-----|:--------|
-| A | `fn_get_low_stock_report(50, NULL)` + `FETCH ALL` | דוח מלאי נמוך מ-REF CURSOR |
-| 1 | `proc_balance_nova_production_hours(8.0, v_adj)` | מאזנת שעות Nova ל-8 שעות |
-| 2 | Log summary | מדפיסה 10 רשומות אחרונות מ-`production_hours_log` |
-| 3 | Brand summary | ספירת ווריאציות low-stock לפי מותג |
+| A | `fn_get_low_stock_report(50, 16)` + `FETCH ALL` | דוח מלאי נמוך למחסן 16 מ-REF CURSOR |
+| B | `proc_balance_nova_production_hours(8.0, v_adjusted)` | מאזנת שעות Nova ל-8 שעות |
+| After | `production_hours_log` + `WORKS_ON` sample | לוג ופירוט שעות אחרי האיזון |
 
 ```sql
--- Part A: REF CURSOR (must run in same transaction)
-BEGIN;
-SELECT fn_get_low_stock_report(50, NULL);
-FETCH ALL FROM low_stock_cur;
-COMMIT;
+-- Main Program 2: Production sync + low-stock report
+-- Invokes: fn_get_low_stock_report (REF CURSOR) + proc_balance_nova_production_hours
 
--- Part B: Procedure + summary
+BEGIN;
+
+-- --- REF CURSOR function (must FETCH in same transaction) ---
+SELECT fn_get_low_stock_report(50, 16);
+
+FETCH ALL FROM low_stock_cur;
+
+-- --- Procedure: balance Nova production hours ---
 DO $$
-DECLARE v_adj INTEGER := 0; v_rec RECORD;
+DECLARE
+    v_adjusted INTEGER := 0;
 BEGIN
-    RAISE NOTICE '=== MAIN PROGRAM 2 – Production & Report ===';
-    CALL proc_balance_nova_production_hours(8.0, v_adj);
-    RAISE NOTICE 'Production rows rebalanced: %', v_adj;
-    FOR v_rec IN
-        SELECT log_id, e_id, v_id, old_hours, new_hours
-        FROM production_hours_log ORDER BY logged_at DESC LIMIT 10
-    LOOP
-        RAISE NOTICE '  log=% e=% v=% %.2fh→%.2fh',
-            v_rec.log_id, v_rec.e_id, v_rec.v_id,
-            v_rec.old_hours, v_rec.new_hours;
-    END LOOP;
-    RAISE NOTICE '=== Done ===';
+    CALL proc_balance_nova_production_hours(8.0, v_adjusted);
+    RAISE NOTICE 'Nova hours adjusted: %', v_adjusted;
 END;
 $$;
+
+COMMIT;
+
+-- --- Production hours log ---
+SELECT *
+FROM production_hours_log
+ORDER BY log_id DESC
+LIMIT 10;
+
+-- --- WORKS_ON sample after balance ---
+SELECT e.e_name, p.p_name, v.v_color, w.hours, v.work_time
+FROM works_on w
+JOIN employee e ON w.e_id = e.e_id
+JOIN product_variants v ON w.v_id = v.v_id
+JOIN products p ON v.p_id = p.p_id
+WHERE p.p_brand = 'Nova'
+ORDER BY w.hours DESC
+LIMIT 10;
 ```
 
 **הוכחת הרצה — Main Program 2:**
