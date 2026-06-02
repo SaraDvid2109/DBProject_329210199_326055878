@@ -2127,7 +2127,7 @@ $$;
 
 <img width="1460" height="838" alt="image" src="https://github.com/user-attachments/assets/58b10d1d-7a84-4a82-9ea1-ed037a3e3a37" />
 
-**קריאה:**
+**הוכחת הרצה - Procedure 2:**
 
 **שלב 1 - לפני ההרצה (שעות עובדים ב-Nova לפני האיזון):**
 ```sql
@@ -2242,17 +2242,20 @@ CREATE TRIGGER trg_audit_variant_stock_change
     EXECUTE FUNCTION trg_audit_variant_stock_change();
 ```
 
+<img width="1464" height="832" alt="image" src="https://github.com/user-attachments/assets/1f000483-dda8-4e90-8455-6dcbd9540d74" />
+
 **בדיקת הטריגר:**
 
-**שלב 1 — לפני ה-UPDATE (הכמות הנוכחית):**
+**שלב 1 - לפני ה-UPDATE (הכמות הנוכחית):**
 ```sql
 SELECT v_id, quantity_on_hand, last_date
 FROM product_variants
 WHERE v_id = (SELECT v_id FROM product_variants LIMIT 1);
 ```
-> 📸 **צלמי** — הכמות לפני השינוי
 
-**שלב 2 — ביצוע ה-UPDATE (מפעיל את הטריגר):**
+<img width="1461" height="837" alt="image" src="https://github.com/user-attachments/assets/88da7b75-72ff-41f7-abb6-1f3cc7fa7317" />
+
+**שלב 2 - ביצוע ה-UPDATE (מפעיל את הטריגר):**
 ```sql
 UPDATE product_variants
 SET quantity_on_hand = quantity_on_hand + 5
@@ -2260,16 +2263,17 @@ WHERE v_id = (SELECT v_id FROM product_variants LIMIT 1);
 ```
 > 📸 **צלמי** — `UPDATE 1` (הצלחה)
 
-**שלב 3 — אחרי ה-UPDATE (הטריגר רשם ב-audit_log):**
+**שלב 3 - אחרי ה-UPDATE (הטריגר רשם ב-audit_log):**
 ```sql
 SELECT * FROM variant_audit_log ORDER BY changed_at DESC LIMIT 3;
 ```
-> 📸 **צלמי** — שורת הלוג עם change_reason = 'Stock increase'
+
+<img width="1468" height="841" alt="image" src="https://github.com/user-attachments/assets/04c168a4-c610-457a-af7c-9e8a8a15ad98" />
 
 **[View trg_product_variant_audit.sql](./Stage%204/trg_product_variant_audit.sql)**
 
 
-### Trigger 2 (INSERT + UPDATE) — `trg_guard_stock_order_status` on `STOCK_ORDERS`
+### Trigger 2 (INSERT + UPDATE) - `trg_guard_stock_order_status` on `STOCK_ORDERS`
 
 **תיאור מילולי:**
 טריגר זה מופעל **לפני** (BEFORE) כל `INSERT` או `UPDATE` על `STOCK_ORDERS`.
