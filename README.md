@@ -1879,19 +1879,9 @@ $$;
 
 <img width="1963" height="1194" alt="image" src="https://github.com/user-attachments/assets/55551232-f26b-4b2e-9584-dd448ff65e1d" />
 
-**דוגמת הרצה:**
-```sql
-SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
-```
-<img width="1952" height="1203" alt="image" src="https://github.com/user-attachments/assets/eafad0fd-a6bc-494b-a537-a5842a05dbc2" />
+**הוכחת הרצה - Function 2:**
 
-```sql
-SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
-```
-
-**הוכחת הרצה — Function 2:**
-
-**שלב 1 — לפני ההרצה** (ספירת ווריאציות Nova מתחת ל-40 יחידות):
+**שלב 1 - לפני ההרצה** (ספירת ווריאציות Nova מתחת ל-40 יחידות):
 ```sql
 SELECT COUNT(*) AS low_stock_nova
 FROM product_variants pv
@@ -1901,24 +1891,26 @@ WHERE p.p_brand = 'Nova'
 ```
 > 📸 **צלמי** — המספר לפני המילוי
 
-**שלב 2 — הרצת הפונקציה:**
+**שלב 2 - הרצת הפונקציה:**
 ```sql
 SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
 ```
-> 📸 **צלמי** — המספר שמוחזר (כמה ווריאציות עודכנו)
 
-**שלב 3 — אחרי ההרצה** (וידוא שהלוג נכתב ושהמלאי עלה):
+<img width="1462" height="615" alt="image" src="https://github.com/user-attachments/assets/29a83317-eed3-46dc-9fcc-7b164e48cb8c" />
+
+**שלב 3 - אחרי ההרצה** (וידוא שהלוג נכתב ושהמלאי עלה)
 ```sql
 SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
 ```
-> 📸 **צלמי** — שורות הלוג עם qty_before ו-qty_after
+
+<img width="990" height="516" alt="image" src="https://github.com/user-attachments/assets/cf1103df-7345-43f9-9305-4f4dead5bc60" />
 
 **GUI:** מילוי מלאי אוטומטי לאחר התראת Low Stock.
 
 
 ## Procedures
 
-### Procedure 1 — `proc_sync_delivered_orders(INOUT p_orders_updated, INOUT p_units_received)`
+### Procedure 1 - `proc_sync_delivered_orders(INOUT p_orders_updated, INOUT p_units_received)`
 
 **תיאור מילולי:**
 פרוצדורה זו מטפלת בסנכרון לוגיסטי: היא מוצאת כל הזמנה בסטטוס `Shipped` שתאריך האספקה הצפוי שלה כבר עבר, מעדכנת אותה ל-`Delivered`, ומוסיפה את כמויות פריטי ההזמנה למלאי ה-`PRODUCT_VARIANTS`. הפרמטרים INOUT מחזירים למבצע הקריאה את מספר ההזמנות ומספר היחידות שנוספו.
@@ -1987,9 +1979,9 @@ $$;
 
 <img width="1339" height="817" alt="image" src="https://github.com/user-attachments/assets/5899705c-0956-4b1e-8656-1a4cc1d0dbda" />
 
-**קריאה:**
+**הוכחת הרצה - Procedure 1:**
 
-**שלב 1 — לפני ההרצה (הזמנות Shipped שעבר מועד האספקה שלהן):**
+**שלב 1 - לפני ההרצה (הזמנות Shipped שעבר מועד האספקה שלהן):**
 ```sql
 SELECT order_id, order_status, expected_delivery
 FROM stock_orders
@@ -1998,9 +1990,10 @@ WHERE order_status = 'Shipped'
 ORDER BY expected_delivery
 LIMIT 10;
 ```
-> 📸 **צלמי** — רשימת הזמנות שצריכות לעבור ל-Delivered
 
-**שלב 2 — הרצת הפרוצדורה:**
+<img width="1448" height="822" alt="image" src="https://github.com/user-attachments/assets/f08502bf-28b1-4e85-967a-bb4a3e697d96" />
+
+**שלב 2 - הרצת הפרוצדורה:**
 ```sql
 DO $$
 DECLARE
@@ -2013,7 +2006,18 @@ END;
 $$;
 ```
 
-**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך לפני ואחרי (STOCK_ORDERS + PRODUCT_VARIANTS)
+<img width="1451" height="829" alt="image" src="https://github.com/user-attachments/assets/69308dd6-a36f-4e39-9b84-3f27be65fef8" />
+
+**שלב 3 - אחרי ההרצה(הזמנות Delivered):**
+```sql
+SELECT order_id, order_status, expected_delivery
+FROM stock_orders
+WHERE order_status = 'Delivered'
+ORDER BY order_id DESC
+LIMIT 10;
+```
+
+<img width="1467" height="827" alt="image" src="https://github.com/user-attachments/assets/441ec8c8-dbc1-40b9-a800-04af58862546" />
 
 **GUI:** סנכרון לוגיסטי אחרי אספקה.
 
@@ -2121,9 +2125,11 @@ END;
 $$;
 ```
 
+<img width="1460" height="838" alt="image" src="https://github.com/user-attachments/assets/58b10d1d-7a84-4a82-9ea1-ed037a3e3a37" />
+
 **קריאה:**
 
-**שלב 1 — לפני ההרצה (שעות עובדים ב-Nova לפני האיזון):**
+**שלב 1 - לפני ההרצה (שעות עובדים ב-Nova לפני האיזון):**
 ```sql
 SELECT w.e_id, e.e_name, w.v_id, w.hours
 FROM works_on w
@@ -2134,9 +2140,10 @@ WHERE p.p_brand = 'Nova'
 ORDER BY w.e_id, w.v_id
 LIMIT 15;
 ```
-> 📸 **צלמי** — שעות העובדים לפני האיזון
 
-**שלב 2 — הרצת הפרוצדורה:**
+<img width="859" height="837" alt="image" src="https://github.com/user-attachments/assets/b847bb94-b9c5-41a9-8518-4a11beb87762" />
+
+**שלב 2 - הרצת הפרוצדורה:**
 ```sql
 DO $$
 DECLARE v_adj INTEGER := 0;
@@ -2146,9 +2153,10 @@ BEGIN
 END;
 $$;
 ```
-> 📸 **צלמי** — הודעת ה-NOTICE עם מספר השורות שעודכנו
 
-**שלב 3 — אחרי ההרצה (שעות לאחר האיזון):**
+<img width="1460" height="840" alt="image" src="https://github.com/user-attachments/assets/49a1dfbf-f521-4e35-9d25-ff471f1b828c" />
+
+**שלב 3 - אחרי ההרצה (שעות לאחר האיזון):**
 ```sql
 SELECT w.e_id, e.e_name, w.v_id, w.hours
 FROM works_on w
@@ -2159,18 +2167,20 @@ WHERE p.p_brand = 'Nova'
 ORDER BY w.e_id, w.v_id
 LIMIT 15;
 ```
-> 📸 **צלמי** — שעות לאחר האיזון (שינוי מורגש)
 
-**שלב 4 — לוג השינויים:**
+<img width="1456" height="833" alt="image" src="https://github.com/user-attachments/assets/ccdd2108-2854-43ad-b1eb-ea7fd9ce2892" />
+
+**שלב 4 - לוג השינויים:**
 ```sql
 SELECT * FROM production_hours_log ORDER BY log_id DESC LIMIT 10;
 ```
-> 📸 **צלמי** — הרשומות שנרשמו ב-production_hours_log
+
+<img width="1462" height="846" alt="image" src="https://github.com/user-attachments/assets/f1234b7f-1c4e-4ba5-9a18-5862b40205c2" />
 
 
 ## Triggers
 
-### Trigger 1 (UPDATE) — `trg_audit_variant_stock_change` on `PRODUCT_VARIANTS`
+### Trigger 1 (UPDATE) - `trg_audit_variant_stock_change` on `PRODUCT_VARIANTS`
 
 **תיאור מילולי:**
 טריגר זה מופעל **לאחר** (AFTER) כל `UPDATE` על עמודות `quantity_on_hand` או `last_date` בטבלת `PRODUCT_VARIANTS`. הוא קובע את סיבת השינוי (`Stock increase` / `Stock decrease` / `Date update`) ומוסיף שורת תיעוד לטבלת `variant_audit_log`. במקרה של שגיאה, הטריגר מדפיס אזהרה מבלי לחסום את ה-UPDATE המקורי.
