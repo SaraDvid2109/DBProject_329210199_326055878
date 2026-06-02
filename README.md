@@ -1679,7 +1679,11 @@ CREATE TABLE IF NOT EXISTS variant_audit_log (
     changed_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     change_reason VARCHAR(200)
 );
+```
 
+<img width="1730" height="833" alt="image" src="https://github.com/user-attachments/assets/e76cf458-688a-44aa-8a77-996171e7d4f9" />
+
+```sql
 CREATE TABLE IF NOT EXISTS replenishment_log (
     log_id     SERIAL PRIMARY KEY,
     v_id       NUMERIC(10) NOT NULL,
@@ -1688,7 +1692,11 @@ CREATE TABLE IF NOT EXISTS replenishment_log (
     qty_after  NUMERIC(5),
     logged_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+```
 
+<img width="1595" height="689" alt="image" src="https://github.com/user-attachments/assets/0ca3a453-9db9-4e58-86e5-a5b6b73e9b7c" />
+
+```sql
 CREATE TABLE IF NOT EXISTS production_hours_log (
     log_id      SERIAL PRIMARY KEY,
     e_id        INTEGER NOT NULL,
@@ -1698,6 +1706,8 @@ CREATE TABLE IF NOT EXISTS production_hours_log (
     adjusted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
+
+<img width="1690" height="715" alt="image" src="https://github.com/user-attachments/assets/22eda8f8-4e77-4582-87ea-71ab6542331b" />
 
 **[View AlterTable.sql](./Stage%204/AlterTable.sql)**
 
@@ -1783,6 +1793,8 @@ END;
 $$;
 ```
 
+<img width="1981" height="1206" alt="image" src="https://github.com/user-attachments/assets/929b56c9-b33d-4a17-b094-43de167e2696" />
+
 **שימוש (חובה באותה transaction):**
 ```sql
 BEGIN;
@@ -1791,7 +1803,7 @@ FETCH ALL FROM low_stock_cur;
 COMMIT;
 ```
 
-**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של תוצאות FETCH ALL
+<img width="1581" height="649" alt="image" src="https://github.com/user-attachments/assets/c83b9ddd-b284-4679-81e2-a2c377863bb6" />
 
 **GUI:** מסך "Inventory Alerts" – דוח מלאי נמוך לפי מחסן.
 
@@ -1865,12 +1877,15 @@ END;
 $$;
 ```
 
+<img width="1963" height="1194" alt="image" src="https://github.com/user-attachments/assets/55551232-f26b-4b2e-9584-dd448ff65e1d" />
+
 **דוגמת הרצה:**
 ```sql
 SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
--- Result: 47   (example – 47 Nova variants were restocked)
+```
+<img width="1952" height="1203" alt="image" src="https://github.com/user-attachments/assets/eafad0fd-a6bc-494b-a537-a5842a05dbc2" />
 
-SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
+SELECT * FROM replenishment_log ORDER BY replenished_at DESC LIMIT 5;
 ```
 
 **הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של קריאת הפונקציה + שאילתה על replenishment_log
