@@ -2433,6 +2433,8 @@ ORDER BY audit_id DESC
 LIMIT 10;
 ```
 
+<img width="1268" height="844" alt="image" src="https://github.com/user-attachments/assets/c1a601c7-d03e-4ae2-9968-979d719cada4" />
+
 **הוכחת הרצה - Main Program 1:**
 
 **שלב 1 - לפני ההרצה (ספירת ווריאציות מתחת ל-40):**
@@ -2470,18 +2472,20 @@ BEGIN
 END;
 $$;
 ```
-> 📸 **צלמי** — פלט כל הודעות ה-NOTICE
 
-**שלב 3 — אחרי ההרצה (בדיקת replenishment_log):**
+<img width="1472" height="854" alt="image" src="https://github.com/user-attachments/assets/2f210b5a-6388-4071-bcb2-66118fa73a08" />
+
+**שלב 3 - אחרי ההרצה (בדיקת replenishment_log):**
 ```sql
 SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
 ```
-> 📸 **צלמי** — שורות הלוג שנוצרו
+
+<img width="1456" height="831" alt="image" src="https://github.com/user-attachments/assets/1bd424be-b020-40f3-9cc8-60eeddfecb2a" />
 
 **[View main_inventory_operations.sql](./Stage%204/main_inventory_operations.sql)**
 
 
-### Main Program 2 — `main_production_and_report.sql`
+### Main Program 2 - `main_production_and_report.sql`
 
 **תיאור:** קוראת ל-**Function 1** (`fn_get_low_stock_report` דרך REF CURSOR) ול-**Procedure 2** (`proc_balance_nova_production_hours`), ומציגה סיכום.
 
@@ -2531,9 +2535,11 @@ ORDER BY w.hours DESC
 LIMIT 10;
 ```
 
-**הוכחת הרצה — Main Program 2:**
+<img width="1472" height="825" alt="image" src="https://github.com/user-attachments/assets/ecb7bd84-2152-4d7a-9434-4263f4aa9abe" />
 
-**שלב 1 — לפני ההרצה (שעות Nova לפני האיזון):**
+**הוכחת הרצה - Main Program 2:**
+
+**שלב 1 - לפני ההרצה (שעות Nova לפני האיזון):**
 ```sql
 SELECT w.e_id, w.v_id, w.hours
 FROM works_on w
@@ -2542,18 +2548,20 @@ JOIN products p ON v.p_id = p.p_id
 WHERE p.p_brand = 'Nova'
 LIMIT 10;
 ```
-> 📸 **צלמי** — שעות לפני
 
-**שלב 2 — הרצת Part A (REF CURSOR):**
+<img width="1459" height="838" alt="image" src="https://github.com/user-attachments/assets/7b457a3b-0d8b-448d-bc7d-e66859684188" />
+
+**שלב 2 - הרצת Part A (REF CURSOR):**
 ```sql
 BEGIN;
 SELECT fn_get_low_stock_report(50, NULL);
 FETCH ALL FROM low_stock_cur;
 COMMIT;
 ```
-> 📸 **צלמי** — תוצאות FETCH ALL (דוח מלאי נמוך)
 
-**שלב 3 — הרצת Part B (Procedure + סיכום):**
+<img width="1471" height="826" alt="image" src="https://github.com/user-attachments/assets/703ac35e-54d1-4bcb-8202-3dbf6ea58074" />
+
+**שלב 3 - הרצת Part B (Procedure + סיכום):**
 ```sql
 DO $$
 DECLARE v_adj INTEGER := 0; v_rec RECORD;
@@ -2573,13 +2581,15 @@ BEGIN
 END;
 $$;
 ```
-> 📸 **צלמי** — פלט הודעות ה-NOTICE
 
-**שלב 4 — אחרי ההרצה (לוג השינויים):**
+<img width="1458" height="843" alt="image" src="https://github.com/user-attachments/assets/826893d7-c643-46ef-b7fd-8f522792efbc" />
+
+**שלב 4 - אחרי ההרצה (לוג השינויים):**
 ```sql
 SELECT * FROM production_hours_log ORDER BY log_id DESC LIMIT 10;
 ```
-> 📸 **צלמי** — שורות הלוג עם old_hours ו-new_hours
+
+<img width="1462" height="833" alt="image" src="https://github.com/user-attachments/assets/382511a6-246a-4faf-806b-08a65b34baa8" />
 
 **[View main_production_and_report.sql](./Stage%204/main_production_and_report.sql)**
 
@@ -2598,178 +2608,5 @@ SELECT * FROM production_hours_log ORDER BY log_id DESC LIMIT 10;
 | RECORD | ✓ | ✓ | ✓ | ✓ | | |
 
 
-## Backup & Git Tag (Stage 4)
-
-* **גיבוי:** לאחר התקנה והרצת התוכניות – צרו `backup4.sql` (Plain) מ-pgAdmin:
-  `Right-click DB → Backup → Format: Plain → File: backup4.sql`
-* **תג Git (חובה):**
-```bash
-git add "Stage 4/"
-git commit -m "Stage 4: PL/pgSQL - functions, procedures, triggers, main programs"
-git tag -a stage-4 -m "ClothoHub – Stage 4 PL/pgSQL"
-git push origin main --tags
-```
-
-> **הערה:** טריגר קיים משלב 1 (`trg_refresh_stock_order_totals` על `ORDER_ITEMS`) נשאר פעיל ומשלים את עדכון סכומי ההזמנה.
-
-
-## Stage 4 Files
-
-| File | Description |
-|:-----|:------------|
-| **[AlterTable.sql](./Stage%204/AlterTable.sql)** | טבלאות לוג: `variant_audit_log`, `replenishment_log`, `production_hours_log` |
-| **[fn_get_low_stock_report.sql](./Stage%204/fn_get_low_stock_report.sql)** | פונקציה 1 – מחזירה REF CURSOR של מלאי נמוך (כולל `REQUIRED`) |
-| **[fn_restock_low_inventory.sql](./Stage%204/fn_restock_low_inventory.sql)** | פונקציה 2 – מילוי מלאי אוטומטי + רישום ב-`replenishment_log` |
-| **[proc_sync_delivered_orders.sql](./Stage%204/proc_sync_delivered_orders.sql)** | פרוצדורה 1 – `Shipped`→`Delivered` + קליטת מלאי מהזמנה |
-| **[proc_balance_nova_production_hours.sql](./Stage%204/proc_balance_nova_production_hours.sql)** | פרוצדורה 2 – איזון שעות `WORKS_ON` למותג Nova |
-| **[trg_product_variant_audit.sql](./Stage%204/trg_product_variant_audit.sql)** | טריגר **UPDATE** על `PRODUCT_VARIANTS` → `variant_audit_log` |
-| **[trg_stock_order_status_guard.sql](./Stage%204/trg_stock_order_status_guard.sql)** | טריגר **INSERT/UPDATE** על `STOCK_ORDERS` – ולידציית סטטוס |
-| **[main_inventory_operations.sql](./Stage%204/main_inventory_operations.sql)** | תוכנית ראשית 1 – קוראת לפונקציה 2 + פרוצדורה 1 |
-| **[main_production_and_report.sql](./Stage%204/main_production_and_report.sql)** | תוכנית ראשית 2 – קוראת לפונקציה 1 (REF CURSOR) + פרוצדורה 2 |
-| **[install_stage4.sql](./Stage%204/install_stage4.sql)** | סקריפט התקנה מרוכז (psql `\i`) |
-| **[Report_Stage4.md](./Stage%204/Report_Stage4.md)** | דוח שלב ד – תיאור, קוד, מקום לצילומי מסך |
-| **[backup4](./Stage%204/backup4/)** | גיבוי מעודכן (`backup4.sql`) + הוראות |
-
-
-## Installation Order
-
-הריצו את הקבצים **בסדר הבא** (pgAdmin Query Tool – קובץ אחר קובץ, או `psql` עם `install_stage4.sql`):
-
-1. `AlterTable.sql`
-2. `fn_get_low_stock_report.sql`
-3. `fn_restock_low_inventory.sql`
-4. `proc_sync_delivered_orders.sql`
-5. `proc_balance_nova_production_hours.sql`
-6. `trg_product_variant_audit.sql`
-7. `trg_stock_order_status_guard.sql`
-8. `main_inventory_operations.sql` (הוכחה)
-9. `main_production_and_report.sql` (הוכחה)
-
-**דרישות:** מסד משולב (שלב 3), כולל `EMPLOYEE`, `MATERIAL`, `WORKS_ON`, `REQUIRED`, מוצרי Nova במחסן 16.
-
-
-## Schema Changes (AlterTable)
-
-נוספו שלוש טבלאות לוג לתמיכה ב-DML ובטריגרים:
-
-```sql
--- variant_audit_log   – רישום שינויי מלאי (טריגר UPDATE)
--- replenishment_log   – רישום מילוי מלאי (פונקציה 2)
--- production_hours_log – רישום שינוי שעות ייצור (פרוצדורה 2)
-```
-
-**[View AlterTable.sql](./Stage%204/AlterTable.sql)**
-
-
-## Functions
-
-### Function 1 — `fn_get_low_stock_report(p_threshold, p_w_id)`
-
-**תיאור:** מחזירה `REFCURSOR` בשם `low_stock_cur` עם וריאציות מתחת לסף. אופציונלי: סינון לפי `w_id`. משתמשת ב-**cursor מפורש** לספירה, ב-**RECORD**, ב-**EXCEPTION** (מחסן לא קיים / סף לא תקין), ומצרפת סכום חומרי גלם מ-`REQUIRED`.
-
-**שימוש (באותה transaction):**
-```sql
-BEGIN;
-SELECT fn_get_low_stock_report(50, 16);
-FETCH ALL FROM low_stock_cur;
-COMMIT;
-```
-
-**GUI:** מסך "Inventory Alerts" – דוח מלאי נמוך לפי מחסן.
-
-
-### Function 2 — `fn_restock_low_inventory(p_threshold, p_add_qty, p_max_updates, p_brand)`
-
-**תיאור:** **לולאת FOR** (cursor מרומז) על וריאציות חלשות; `UPDATE` ל-`PRODUCT_VARIANTS`; `INSERT` ל-`replenishment_log`. מחזירה מספר העדכונים שבוצעו.
-
-**דוגמה:**
-```sql
-SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
-```
-
-**GUI:** מילוי מלאי אוטומטי לאחר התראת Low Stock.
-
-
-## Procedures
-
-### Procedure 1 — `proc_sync_delivered_orders(INOUT p_orders_updated, INOUT p_units_received)`
-
-**תיאור:** **Cursor מפורש** על הזמנות `Shipped` שעבר מועד האספקה; מעדכן סטטוס ל-`Delivered`; מוסיף כמויות מפריטי ההזמנה למלאי הווריאציות.
-
-**קריאה:**
-```sql
-DO $$
-DECLARE o INT := 0; u INT := 0;
-BEGIN
-  CALL proc_sync_delivered_orders(o, u);
-  RAISE NOTICE 'orders=%, units=%', o, u;
-END;
-$$;
-```
-
-**GUI:** סנכרון לוגיסטי אחרי אספקה.
-
-
-### Procedure 2 — `proc_balance_nova_production_hours(p_target_hours_per_variant, INOUT p_rows_adjusted)`
-
-**תיאור:** מאזנת שעות ב-`WORKS_ON` לפי `work_time` של ווריאציות **Nova**, רושמת ב-`production_hours_log`, ומעדכנת `work_time` מצטבר.
-
-**GUI:** מסך "Production Planning" – איזון עומס עובדים.
-
-
-## Triggers
-
-### Trigger 1 (UPDATE) — `trg_audit_variant_stock_change` on `PRODUCT_VARIANTS`
-
-**תיאור:** אחרי שינוי `quantity_on_hand` או `last_date` – שורה ב-`variant_audit_log` עם סיבה (`Stock increase` / `decrease`).
-
-**[View trg_product_variant_audit.sql](./Stage%204/trg_product_variant_audit.sql)**
-
-
-### Trigger 2 (INSERT + UPDATE) — `trg_guard_stock_order_status` on `STOCK_ORDERS`
-
-**תיאור:** ממלא `expected_delivery` ב-INSERT; חוסם מעברי סטטוס לא חוקיים ב-UPDATE (למשל `Pending`→`Delivered` ישירות).
-
-**בדיקת חריגה:**
-```sql
-UPDATE stock_orders SET order_status = 'Delivered'
-WHERE order_id = (SELECT order_id FROM stock_orders WHERE order_status = 'Pending' LIMIT 1);
--- ERROR: Order must be Shipped before Delivered
-```
-
-**[View trg_stock_order_status_guard.sql](./Stage%204/trg_stock_order_status_guard.sql)**
-
-
-## Main Programs
-
-| Program | Calls |
-|:--------|:------|
-| **[main_inventory_operations.sql](./Stage%204/main_inventory_operations.sql)** | `fn_restock_low_inventory` + `proc_sync_delivered_orders` |
-| **[main_production_and_report.sql](./Stage%204/main_production_and_report.sql)** | `fn_get_low_stock_report` (FETCH) + `proc_balance_nova_production_hours` |
-
-
-## Programming Elements Matrix
-
-| Element | fn_get_low_stock | fn_restock | proc_sync | proc_balance | Trigger audit | Trigger status |
-|:--------|:----------------:|:----------:|:---------:|:------------:|:-------------:|:--------------:|
-| Explicit cursor | ✓ | | ✓ | ✓ | | |
-| Implicit cursor (FOR) | | ✓ | ✓ | ✓ | | |
-| REF CURSOR | ✓ | | | | | |
-| DML (INSERT/UPDATE) | | ✓ | ✓ | ✓ | ✓ | |
-| IF / branches | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Loops | ✓ | ✓ | ✓ | ✓ | | |
-| EXCEPTION | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| RECORD | ✓ | ✓ | ✓ | ✓ | | |
-
-
-## Backup & Git Tag (Stage 4)
-
-* **גיבוי:** לאחר התקנה והרצת התוכניות – צרו `backup4.sql` (Plain) לפי [הוראות הגיבוי](./Stage%204/backup4/BACKUP_INSTRUCTIONS.md).
-* **דוח:** [Report_Stage4.md](./Stage%204/Report_Stage4.md) – יש להשלים צילומי מסך של הרצות והוכחות.
-* **תג Git (חובה):**
-```bash
-git tag -a stage-4 -m "ClothoHub – Stage 4 PL/pgSQL"
-git push origin main --tags
-```
-
+## Backup
 > **הערה:** טריגר קיים משלב 1 (`trg_refresh_stock_order_totals` על `ORDER_ITEMS`) נשאר פעיל ומשלים את עדכון סכומי ההזמנה.
