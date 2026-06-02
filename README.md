@@ -2269,56 +2269,70 @@ SELECT * FROM variant_audit_log ORDER BY changed_at DESC LIMIT 3;
 **[View trg_product_variant_audit.sql](./Stage%204/trg_product_variant_audit.sql)**
 
 
-### Trigger 2 (INSERT + UPDATE) — `trg_guard_stock_order_status` on `STOCK_ORDERS`
+### Trigger 2 (INSERT + UPDATE) - `trg_guard_stock_order_status` on `STOCK_ORDERS`
 
 **תיאור מילולי:**
 טריגר זה מופעל **לפני** (BEFORE) כל `INSERT` או `UPDATE` על `STOCK_ORDERS`.
-- **INSERT:** אם `expected_delivery` הושאר NULL – הוא ממלא אותו אוטומטית ל-14 ימים מתאריך ההזמנה.
-- **UPDATE:** מוודא שמעברי הסטטוס חוקיים. מעבר `Pending → Delivered` ישירות, או `Delivered → כל סטטוס`, נחסמים עם EXCEPTION ברורה.
+- **INSERT:** אם `order_status` הושאר NULL – ממלא אוטומטית `Pending`. אם `expected_delivery` הושאר NULL – ממלא ל-14 ימים מתאריך ההזמנה. אם `expected_delivery` לפני `order_date` – זורק EXCEPTION.
+- **UPDATE:** מוודא שמעברי הסטטוס חוקיים: חוסם `Delivered → כל סטטוס אחר`, חוסם `Pending → Delivered` ישירות. מדפיס WARNING אם הזמנה מסומנת Delivered לפני תאריך האספקה הצפוי.
 
-**אלמנטי תכנות:** BEFORE Trigger · TG_OP · NEW/OLD records · IF/ELSIF/ELSE · EXCEPTION (user-defined)
+**אלמנטי תכנות:** BEFORE Trigger · TG_OP · NEW/OLD records · IF/ELSIF/ELSE · EXCEPTION · WARNING
 
 **קוד הטריגר:**
 ```sql
-CREATE OR REPLACE FUNCTION fn_trg_guard_stock_order_status()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION trg_guard_stock_order_status()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
+        IF NEW.order_status IS NULL THEN
+            NEW.order_status := 'Pending';
+        END IF;
+
         IF NEW.expected_delivery IS NULL THEN
             NEW.expected_delivery := NEW.order_date + INTERVAL '14 days';
-            RAISE NOTICE 'expected_delivery auto-set to %', NEW.expected_delivery;
         END IF;
-        IF NEW.order_status NOT IN ('Pending', 'Shipped', 'Delivered') THEN
-            RAISE EXCEPTION 'Invalid order_status ''%'' on INSERT.', NEW.order_status;
+
+        IF NEW.expected_delivery < NEW.order_date THEN
+            RAISE EXCEPTION 'expected_delivery (%) cannot be before order_date (%)',
+                NEW.expected_delivery, NEW.order_date
+                USING ERRCODE = '23514';
         END IF;
+
         RETURN NEW;
     END IF;
+
     IF TG_OP = 'UPDATE' THEN
-        IF OLD.order_status = NEW.order_status THEN RETURN NEW; END IF;
-        IF OLD.order_status = 'Delivered' THEN
-            RAISE EXCEPTION 'Cannot change status of a Delivered order (order_id=%).',
-                OLD.order_id;
+        IF OLD.order_status = 'Delivered' AND NEW.order_status <> 'Delivered' THEN
+            RAISE EXCEPTION 'Cannot change status from Delivered back to %', NEW.order_status
+                USING ERRCODE = '23514';
         END IF;
+
         IF OLD.order_status = 'Pending' AND NEW.order_status = 'Delivered' THEN
-            RAISE EXCEPTION 'Order % must be Shipped before it can be Delivered.', OLD.order_id;
+            RAISE EXCEPTION 'Order % must be Shipped before Delivered', NEW.order_id
+                USING ERRCODE = '23514';
         END IF;
-        IF OLD.order_status = 'Shipped' AND NEW.order_status = 'Pending' THEN
-            RAISE EXCEPTION 'Order % cannot revert from Shipped to Pending.', OLD.order_id;
+
+        IF NEW.order_status = 'Delivered' AND NEW.expected_delivery > CURRENT_DATE THEN
+            RAISE WARNING 'Order % marked Delivered before expected_delivery (%)',
+                NEW.order_id, NEW.expected_delivery;
         END IF;
+
         RETURN NEW;
     END IF;
+
     RETURN NEW;
-EXCEPTION
-    WHEN OTHERS THEN RAISE;
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_guard_stock_order_status ON STOCK_ORDERS;
+DROP TRIGGER IF EXISTS trg_guard_stock_order_status ON stock_orders;
+
 CREATE TRIGGER trg_guard_stock_order_status
-    BEFORE INSERT OR UPDATE OF order_status, expected_delivery
-    ON STOCK_ORDERS
+    BEFORE INSERT OR UPDATE OF order_status, expected_delivery, order_date
+    ON stock_orders
     FOR EACH ROW
-    EXECUTE FUNCTION fn_trg_guard_stock_order_status();
+    EXECUTE FUNCTION trg_guard_stock_order_status();
 ```
 
 **הוכחת הרצה — בדיקת Trigger 2:**
