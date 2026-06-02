@@ -42,7 +42,7 @@
   - [Triggers](#triggers)
   - [Main Programs](#main-programs)
   - [Programming Elements Matrix](#programming-elements-matrix)
-  - [Backup & Git Tag](#backup--git-tag-stage-4)
+  - [Backup](#backup--git-tag-stage-4)
 
 
 ## Introduction
@@ -1652,8 +1652,8 @@ Ensuring data safety after integration is complete.
 5. `proc_balance_nova_production_hours.sql`
 6. `trg_product_variant_audit.sql`
 7. `trg_stock_order_status_guard.sql`
-8. `main_inventory_operations.sql` (הוכחה)
-9. `main_production_and_report.sql` (הוכחה)
+8. `main_inventory_operations.sql`
+9. `main_production_and_report.sql`
 
 **דרישות:** מסד משולב (שלב 3), כולל `EMPLOYEE`, `MATERIAL`, `WORKS_ON`, `REQUIRED`, מוצרי Nova.
 
@@ -1807,6 +1807,8 @@ COMMIT;
 
 **GUI:** מסך "Inventory Alerts" - דוח מלאי נמוך לפי מחסן.
 
+**[View fn_get_low_stock_report.sql](./Stage%204/fn_get_low_stock_report.sql)**
+
 
 ### Function 2 - `fn_restock_low_inventory(p_threshold, p_add_qty, p_max_updates, p_brand)`
 
@@ -1889,7 +1891,6 @@ JOIN products p ON pv.p_id = p.p_id
 WHERE p.p_brand = 'Nova'
   AND pv.quantity_on_hand < 40;
 ```
-> 📸 **צלמי** — המספר לפני המילוי
 
 **שלב 2 - הרצת הפונקציה:**
 ```sql
@@ -1906,6 +1907,8 @@ SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
 <img width="990" height="516" alt="image" src="https://github.com/user-attachments/assets/cf1103df-7345-43f9-9305-4f4dead5bc60" />
 
 **GUI:** מילוי מלאי אוטומטי לאחר התראת Low Stock.
+
+**[View fn_restock_low_inventory.sql](./Stage%204/fn_restock_low_inventory.sql)**
 
 
 ## Procedures
@@ -2020,6 +2023,8 @@ LIMIT 10;
 <img width="1467" height="827" alt="image" src="https://github.com/user-attachments/assets/441ec8c8-dbc1-40b9-a800-04af58862546" />
 
 **GUI:** סנכרון לוגיסטי אחרי אספקה.
+
+**[View proc_sync_delivered_orders.sql](./Stage%204/proc_sync_delivered_orders.sql)**
 
 
 ### Procedure 2 - `proc_balance_nova_production_hours(p_target_hours_per_variant, INOUT p_rows_adjusted)`
@@ -2177,6 +2182,8 @@ SELECT * FROM production_hours_log ORDER BY log_id DESC LIMIT 10;
 
 <img width="1462" height="846" alt="image" src="https://github.com/user-attachments/assets/f1234b7f-1c4e-4ba5-9a18-5862b40205c2" />
 
+**[proc_balance_nova_production_hours.sql](./Stage%204/proc_balance_nova_production_hours.sql)**
+
 
 ## Triggers
 
@@ -2244,7 +2251,7 @@ CREATE TRIGGER trg_audit_variant_stock_change
 
 <img width="1464" height="832" alt="image" src="https://github.com/user-attachments/assets/1f000483-dda8-4e90-8455-6dcbd9540d74" />
 
-**בדיקת הטריגר:**
+**הוכחת הרצה - בדיקת Trigger 1:**
 
 **שלב 1 - לפני ה-UPDATE (הכמות הנוכחית):**
 ```sql
@@ -2261,7 +2268,8 @@ UPDATE product_variants
 SET quantity_on_hand = quantity_on_hand + 5
 WHERE v_id = (SELECT v_id FROM product_variants LIMIT 1);
 ```
-> 📸 **צלמי** — `UPDATE 1` (הצלחה)
+
+<img width="1465" height="837" alt="image" src="https://github.com/user-attachments/assets/856a6e2c-b5e8-45d1-a4de-53f0f8715223" />
 
 **שלב 3 - אחרי ה-UPDATE (הטריגר רשם ב-audit_log):**
 ```sql
@@ -2609,4 +2617,3 @@ SELECT * FROM production_hours_log ORDER BY log_id DESC LIMIT 10;
 
 
 ## Backup
-> **הערה:** טריגר קיים משלב 1 (`trg_refresh_stock_order_totals` על `ORDER_ITEMS`) נשאר פעיל ומשלים את עדכון סכומי ההזמנה.
