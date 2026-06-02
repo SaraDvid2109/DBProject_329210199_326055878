@@ -2339,26 +2339,30 @@ CREATE TRIGGER trg_guard_stock_order_status
     EXECUTE FUNCTION trg_guard_stock_order_status();
 ```
 
-**הוכחת הרצה — בדיקת Trigger 2:**
+<img width="1463" height="830" alt="image" src="https://github.com/user-attachments/assets/e3a71995-43b3-416b-81eb-0c517d932d5c" />
 
-**שלב 1 — בדיקת חריגה: מעבר פסול (Pending → Delivered ישירות):**
+**הוכחת הרצה - בדיקת Trigger 2:**
+
+**שלב 1 - בדיקת חריגה: מעבר פסול (Pending → Delivered ישירות):**
 ```sql
 UPDATE stock_orders
 SET order_status = 'Delivered'
 WHERE order_id = (SELECT order_id FROM stock_orders WHERE order_status = 'Pending' LIMIT 1);
 -- ERROR: Order X must be Shipped before it can be Delivered.
 ```
-> 📸 **צלמי** — הודעת ה-ERROR (הטריגר חסם את הפעולה)
 
-**שלב 2 — מעבר חוקי (Pending → Shipped):**
+<img width="1186" height="350" alt="image" src="https://github.com/user-attachments/assets/2c76feee-171f-4894-a5d3-0e36ab2025bd" />
+
+**שלב 2 - מעבר חוקי (Pending → Shipped):**
 ```sql
 UPDATE stock_orders
 SET order_status = 'Shipped'
 WHERE order_id = (SELECT order_id FROM stock_orders WHERE order_status = 'Pending' LIMIT 1);
 ```
-> 📸 **צלמי** — `UPDATE 1` (הצלחה — מעבר חוקי)
 
-**שלב 3 — וידוא השינוי:**
+<img width="1093" height="303" alt="image" src="https://github.com/user-attachments/assets/bad198a9-87d6-4930-9755-aabf556548ee" />
+
+**שלב 3 - וידוא השינוי:**
 ```sql
 SELECT order_id, order_status
 FROM stock_orders
@@ -2366,14 +2370,15 @@ WHERE order_status = 'Shipped'
 ORDER BY order_id DESC
 LIMIT 5;
 ```
-> 📸 **צלמי** — ההזמנה כעת במצב Shipped
+
+<img width="1445" height="839" alt="image" src="https://github.com/user-attachments/assets/0b70ed3f-837f-4bef-8827-63acd2aa0312" />
 
 **[View trg_stock_order_status_guard.sql](./Stage%204/trg_stock_order_status_guard.sql)**
 
 
 ## Main Programs
 
-### Main Program 1 — `main_inventory_operations.sql`
+### Main Program 1 - `main_inventory_operations.sql`
 
 **תיאור:** קוראת ל-**Function 2** (`fn_restock_low_inventory`) ול-**Procedure 1** (`proc_sync_delivered_orders`), ואז מדפיסה סיכום של `replenishment_log`.
 
@@ -2412,17 +2417,18 @@ END;
 $$;
 ```
 
-**הוכחת הרצה — Main Program 1:**
+**הוכחת הרצה - Main Program 1:**
 
-**שלב 1 — לפני ההרצה (ספירת ווריאציות מתחת ל-40):**
+**שלב 1 - לפני ההרצה (ספירת ווריאציות מתחת ל-40):**
 ```sql
 SELECT COUNT(*) AS low_stock_count
 FROM product_variants
 WHERE quantity_on_hand < 40;
 ```
-> 📸 **צלמי** — מספר הווריאציות לפני
 
-**שלב 2 — הרצת תוכנית ראשית 1:**
+<img width="1455" height="833" alt="image" src="https://github.com/user-attachments/assets/ad7e7570-47e9-4026-a213-1e2b53a17db7" />
+
+**שלב 2 - הרצת תוכנית ראשית 1:**
 ```sql
 DO $$
 DECLARE
