@@ -1643,7 +1643,7 @@ Ensuring data safety after integration is complete.
 
 ## Installation Order
 
-הריצו את הקבצים **בסדר הבא** (pgAdmin Query Tool – קובץ אחר קובץ, או `psql` עם `install_stage4.sql`):
+הריצו את הקבצים **בסדר הבא** (pgAdmin Query Tool - קובץ אחר קובץ, או `psql` עם `install_stage4.sql`):
 
 1. `AlterTable.sql`
 2. `fn_get_low_stock_report.sql`
@@ -1808,7 +1808,7 @@ COMMIT;
 **GUI:** מסך "Inventory Alerts" - דוח מלאי נמוך לפי מחסן.
 
 
-### Function 2 — `fn_restock_low_inventory(p_threshold, p_add_qty, p_max_updates, p_brand)`
+### Function 2 - `fn_restock_low_inventory(p_threshold, p_add_qty, p_max_updates, p_brand)`
 
 **תיאור מילולי:**
 פונקציה זו סורקת את `PRODUCT_VARIANTS` ומוצאת כל ווריאציה שכמות המלאי שלה נמוכה מ-`p_threshold`. לכל ווריאציה כזו היא מוסיפה `p_add_qty` יחידות (עד לתקרת `p_max_updates`), מעדכנת את `last_date` להיום, ומתעדת כל שינוי ב-`replenishment_log`. הפונקציה מחזירה את מספר הווריאציות שעודכנו.
@@ -1889,7 +1889,7 @@ SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
 SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
 ```
 
-**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של התוצאה מ-replenishment_log
+<img width="1326" height="825" alt="image" src="https://github.com/user-attachments/assets/161c4b96-09b2-4c80-a069-60455d739479" />
 
 **GUI:** מילוי מלאי אוטומטי לאחר התראת Low Stock.
 
@@ -1963,6 +1963,8 @@ END;
 $$;
 ```
 
+<img width="1339" height="817" alt="image" src="https://github.com/user-attachments/assets/5899705c-0956-4b1e-8656-1a4cc1d0dbda" />
+
 **קריאה:**
 ```sql
 DO $$
@@ -1978,10 +1980,12 @@ $$;
 
 **הוכחת הרצה:** ← יש להוסיף כאן צילום מסך לפני ואחרי (STOCK_ORDERS + PRODUCT_VARIANTS)
 
+<img width="1332" height="480" alt="image" src="https://github.com/user-attachments/assets/78704178-2cd8-4ce1-a2f1-ad76f70a0d58" />
+
 **GUI:** סנכרון לוגיסטי אחרי אספקה.
 
 
-### Procedure 2 — `proc_balance_nova_production_hours(p_target_hours_per_variant, INOUT p_rows_adjusted)`
+### Procedure 2 - `proc_balance_nova_production_hours(p_target_hours_per_variant, INOUT p_rows_adjusted)`
 
 **תיאור מילולי:**
 פרוצדורה זו עוברת על כל שורות `WORKS_ON` של ווריאציות מותג **Nova**. לכל הקצאת (עובד, ווריאציה) שסטיית השעות מהיעד עולה על 10%, היא מעדכנת את השעות ל-`p_target_hours_per_variant`, מעדכנת את `work_time` המצטבר ב-`PRODUCT_VARIANTS`, ומתעדת את השינוי ב-`production_hours_log`.
