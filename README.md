@@ -2189,43 +2189,57 @@ SELECT * FROM production_hours_log ORDER BY log_id DESC LIMIT 10;
 
 **קוד הטריגר:**
 ```sql
-CREATE OR REPLACE FUNCTION fn_trg_audit_variant_stock_change()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION trg_audit_variant_stock_change()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
 DECLARE
-    v_reason  VARCHAR(50);
+    v_reason VARCHAR(200);
 BEGIN
-    IF OLD.quantity_on_hand IS DISTINCT FROM NEW.quantity_on_hand THEN
-        IF NEW.quantity_on_hand > OLD.quantity_on_hand THEN
-            v_reason := 'Stock increase';
-        ELSIF NEW.quantity_on_hand < OLD.quantity_on_hand THEN
-            v_reason := 'Stock decrease';
-        ELSE
-            v_reason := 'No qty change';
-        END IF;
-    ELSIF OLD.last_date IS DISTINCT FROM NEW.last_date THEN
-        v_reason := 'Date update';
-    ELSE
+    IF TG_OP <> 'UPDATE' THEN
         RETURN NEW;
     END IF;
-    INSERT INTO variant_audit_log
-        (v_id, old_qty, new_qty, old_date, new_date, change_reason)
-    VALUES
-        (NEW.v_id, OLD.quantity_on_hand, NEW.quantity_on_hand,
-         OLD.last_date, NEW.last_date, v_reason);
+
+    IF NEW.quantity_on_hand IS NOT DISTINCT FROM OLD.quantity_on_hand
+       AND NEW.last_date IS NOT DISTINCT FROM OLD.last_date THEN
+        RETURN NEW;
+    END IF;
+
+    IF NEW.quantity_on_hand < OLD.quantity_on_hand THEN
+        v_reason := 'Stock decrease';
+    ELSIF NEW.quantity_on_hand > OLD.quantity_on_hand THEN
+        v_reason := 'Stock increase';
+    ELSE
+        v_reason := 'Date-only update';
+    END IF;
+
+    INSERT INTO variant_audit_log (
+        v_id, old_qty, new_qty, old_date, new_date, change_reason
+    ) VALUES (
+        OLD.v_id,
+        OLD.quantity_on_hand,
+        NEW.quantity_on_hand,
+        OLD.last_date,
+        NEW.last_date,
+        v_reason
+    );
+
     RETURN NEW;
+
 EXCEPTION
     WHEN OTHERS THEN
-        RAISE WARNING 'fn_trg_audit: could not write audit row – %', SQLERRM;
+        RAISE WARNING 'Audit trigger failed for v_id=%: %', OLD.v_id, SQLERRM;
         RETURN NEW;
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_audit_variant_stock_change ON PRODUCT_VARIANTS;
+DROP TRIGGER IF EXISTS trg_audit_variant_stock_change ON product_variants;
+
 CREATE TRIGGER trg_audit_variant_stock_change
     AFTER UPDATE OF quantity_on_hand, last_date
-    ON PRODUCT_VARIANTS
+    ON product_variants
     FOR EACH ROW
-    EXECUTE FUNCTION fn_trg_audit_variant_stock_change();
+    EXECUTE FUNCTION trg_audit_variant_stock_change();
 ```
 
 **בדיקת הטריגר:**
