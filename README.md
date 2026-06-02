@@ -42,7 +42,6 @@
   - [Triggers](#triggers)
   - [Main Programs](#main-programs)
   - [Programming Elements Matrix](#programming-elements-matrix)
-  - [Backup](#backup--git-tag-stage-4)
 
 
 ## Introduction
@@ -2614,6 +2613,3 @@ SELECT * FROM production_hours_log ORDER BY log_id DESC LIMIT 10;
 | Loops | ✓ | ✓ | ✓ | ✓ | | |
 | EXCEPTION | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | RECORD | ✓ | ✓ | ✓ | ✓ | | |
-
-
-## Backup
