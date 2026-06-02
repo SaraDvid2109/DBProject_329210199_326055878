@@ -1889,7 +1889,29 @@ SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
 SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
 ```
 
-**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של התוצאה מ-replenishment_log
+**הוכחת הרצה — בדיקת Function 2:**
+
+**שלב 1 — לפני ההרצה (ספירת ווריאציות מתחת ל-40 של Nova):**
+```sql
+SELECT COUNT(*) AS low_stock_nova
+FROM product_variants pv
+JOIN products p ON pv.p_id = p.p_id
+WHERE p.p_brand = 'Nova'
+  AND pv.quantity_on_hand < 40;
+```
+> 📸 **צלמי** — מספר הווריאציות לפני המילוי
+
+**שלב 2 — הרצת הפונקציה:**
+```sql
+SELECT fn_restock_low_inventory(40, 15, 100, 'Nova');
+```
+> 📸 **צלמי** — המספר שמוחזר (כמה ווריאציות עודכנו)
+
+**שלב 3 — אחרי ההרצה (וידוא שהלוג נכתב):**
+```sql
+SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
+```
+> 📸 **צלמי** — שורות הלוג עם qty_before ו-qty_after
 
 **GUI:** מילוי מלאי אוטומטי לאחר התראת Low Stock.
 
@@ -1964,6 +1986,19 @@ $$;
 ```
 
 **קריאה:**
+
+**שלב 1 — לפני ההרצה (הזמנות Shipped שעבר מועד האספקה שלהן):**
+```sql
+SELECT order_id, order_status, expected_delivery
+FROM stock_orders
+WHERE order_status = 'Shipped'
+  AND expected_delivery < CURRENT_DATE
+ORDER BY expected_delivery
+LIMIT 10;
+```
+> 📸 **צלמי** — רשימת הזמנות שצריכות לעבור ל-Delivered
+
+**שלב 2 — הרצת הפרוצדורה:**
 ```sql
 DO $$
 DECLARE
@@ -1975,8 +2010,17 @@ BEGIN
 END;
 $$;
 ```
+> 📸 **צלמי** — הודעת ה-NOTICE עם מספר ההזמנות והיחידות
 
-**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך לפני ואחרי (STOCK_ORDERS + PRODUCT_VARIANTS)
+**שלב 3 — אחרי ההרצה (הזמנות עברו ל-Delivered):**
+```sql
+SELECT order_id, order_status, expected_delivery
+FROM stock_orders
+WHERE order_status = 'Delivered'
+ORDER BY order_id DESC
+LIMIT 10;
+```
+> 📸 **צלמי** — ההזמנות כעת במצב Delivered
 
 **GUI:** סנכרון לוגיסטי אחרי אספקה.
 
@@ -2085,6 +2129,21 @@ $$;
 ```
 
 **קריאה:**
+
+**שלב 1 — לפני ההרצה (שעות עובדים ב-Nova לפני האיזון):**
+```sql
+SELECT w.e_id, e.e_name, w.v_id, w.hours
+FROM works_on w
+JOIN employee e ON w.e_id = e.e_id
+JOIN product_variants v ON w.v_id = v.v_id
+JOIN products p ON v.p_id = p.p_id
+WHERE p.p_brand = 'Nova'
+ORDER BY w.e_id, w.v_id
+LIMIT 15;
+```
+> 📸 **צלמי** — שעות העובדים לפני האיזון
+
+**שלב 2 — הרצת הפרוצדורה:**
 ```sql
 DO $$
 DECLARE v_adj INTEGER := 0;
@@ -2094,8 +2153,26 @@ BEGIN
 END;
 $$;
 ```
+> 📸 **צלמי** — הודעת ה-NOTICE עם מספר השורות שעודכנו
 
-**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של WORKS_ON לפני ואחרי + production_hours_log
+**שלב 3 — אחרי ההרצה (שעות לאחר האיזון):**
+```sql
+SELECT w.e_id, e.e_name, w.v_id, w.hours
+FROM works_on w
+JOIN employee e ON w.e_id = e.e_id
+JOIN product_variants v ON w.v_id = v.v_id
+JOIN products p ON v.p_id = p.p_id
+WHERE p.p_brand = 'Nova'
+ORDER BY w.e_id, w.v_id
+LIMIT 15;
+```
+> 📸 **צלמי** — שעות לאחר האיזון (שינוי מורגש)
+
+**שלב 4 — לוג השינויים:**
+```sql
+SELECT * FROM production_hours_log ORDER BY log_id DESC LIMIT 10;
+```
+> 📸 **צלמי** — הרשומות שנרשמו ב-production_hours_log
 
 
 ## Triggers
@@ -2149,17 +2226,28 @@ CREATE TRIGGER trg_audit_variant_stock_change
 ```
 
 **בדיקת הטריגר:**
-```sql
--- Update a variant to trigger the audit
-UPDATE PRODUCT_VARIANTS
-SET quantity_on_hand = quantity_on_hand + 5
-WHERE v_id = (SELECT v_id FROM PRODUCT_VARIANTS LIMIT 1);
 
--- Verify the audit log entry was created
+**שלב 1 — לפני ה-UPDATE (הכמות הנוכחית):**
+```sql
+SELECT v_id, quantity_on_hand, last_date
+FROM product_variants
+WHERE v_id = (SELECT v_id FROM product_variants LIMIT 1);
+```
+> 📸 **צלמי** — הכמות לפני השינוי
+
+**שלב 2 — ביצוע ה-UPDATE (מפעיל את הטריגר):**
+```sql
+UPDATE product_variants
+SET quantity_on_hand = quantity_on_hand + 5
+WHERE v_id = (SELECT v_id FROM product_variants LIMIT 1);
+```
+> 📸 **צלמי** — `UPDATE 1` (הצלחה)
+
+**שלב 3 — אחרי ה-UPDATE (הטריגר רשם ב-audit_log):**
+```sql
 SELECT * FROM variant_audit_log ORDER BY changed_at DESC LIMIT 3;
 ```
-
-**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של ה-UPDATE + תוצאת variant_audit_log
+> 📸 **צלמי** — שורת הלוג עם change_reason = 'Stock increase'
 
 **[View trg_product_variant_audit.sql](./Stage%204/trg_product_variant_audit.sql)**
 
@@ -2216,21 +2304,34 @@ CREATE TRIGGER trg_guard_stock_order_status
     EXECUTE FUNCTION fn_trg_guard_stock_order_status();
 ```
 
-**בדיקת חריגה (Pending → Delivered ישירות):**
+**הוכחת הרצה — בדיקת Trigger 2:**
+
+**שלב 1 — בדיקת חריגה: מעבר פסול (Pending → Delivered ישירות):**
 ```sql
-UPDATE STOCK_ORDERS SET order_status = 'Delivered'
-WHERE order_id = (SELECT order_id FROM STOCK_ORDERS WHERE order_status = 'Pending' LIMIT 1);
+UPDATE stock_orders
+SET order_status = 'Delivered'
+WHERE order_id = (SELECT order_id FROM stock_orders WHERE order_status = 'Pending' LIMIT 1);
 -- ERROR: Order X must be Shipped before it can be Delivered.
 ```
+> 📸 **צלמי** — הודעת ה-ERROR (הטריגר חסם את הפעולה)
 
-**בדיקת מעבר חוקי:**
+**שלב 2 — מעבר חוקי (Pending → Shipped):**
 ```sql
-UPDATE STOCK_ORDERS SET order_status = 'Shipped'
-WHERE order_id = (SELECT order_id FROM STOCK_ORDERS WHERE order_status = 'Pending' LIMIT 1);
--- UPDATE 1  (success)
+UPDATE stock_orders
+SET order_status = 'Shipped'
+WHERE order_id = (SELECT order_id FROM stock_orders WHERE order_status = 'Pending' LIMIT 1);
 ```
+> 📸 **צלמי** — `UPDATE 1` (הצלחה — מעבר חוקי)
 
-**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של הודעת השגיאה + המעבר החוקי
+**שלב 3 — וידוא השינוי:**
+```sql
+SELECT order_id, order_status
+FROM stock_orders
+WHERE order_status = 'Shipped'
+ORDER BY order_id DESC
+LIMIT 5;
+```
+> 📸 **צלמי** — ההזמנה כעת במצב Shipped
 
 **[View trg_stock_order_status_guard.sql](./Stage%204/trg_stock_order_status_guard.sql)**
 
@@ -2276,7 +2377,49 @@ END;
 $$;
 ```
 
-**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של פלט NOTICE
+**הוכחת הרצה — Main Program 1:**
+
+**שלב 1 — לפני ההרצה (ספירת ווריאציות מתחת ל-40):**
+```sql
+SELECT COUNT(*) AS low_stock_count
+FROM product_variants
+WHERE quantity_on_hand < 40;
+```
+> 📸 **צלמי** — מספר הווריאציות לפני
+
+**שלב 2 — הרצת תוכנית ראשית 1:**
+```sql
+DO $$
+DECLARE
+    v_restocked       INTEGER;
+    v_orders_updated  INTEGER := 0;
+    v_units_received  INTEGER := 0;
+    v_rec             RECORD;
+BEGIN
+    RAISE NOTICE '=== MAIN PROGRAM 1 – Inventory Operations ===';
+    SELECT fn_restock_low_inventory(40, 15, 200, NULL) INTO v_restocked;
+    RAISE NOTICE 'Restocked: % variants', v_restocked;
+    CALL proc_sync_delivered_orders(v_orders_updated, v_units_received);
+    RAISE NOTICE 'Delivered: % orders, % units', v_orders_updated, v_units_received;
+    FOR v_rec IN
+        SELECT log_id, v_id, qty_before, qty_after
+        FROM replenishment_log ORDER BY logged_at DESC LIMIT 10
+    LOOP
+        RAISE NOTICE '  log=% v_id=% %->%',
+            v_rec.log_id, v_rec.v_id,
+            v_rec.qty_before, v_rec.qty_after;
+    END LOOP;
+    RAISE NOTICE '=== Done ===';
+END;
+$$;
+```
+> 📸 **צלמי** — פלט כל הודעות ה-NOTICE
+
+**שלב 3 — אחרי ההרצה (בדיקת replenishment_log):**
+```sql
+SELECT * FROM replenishment_log ORDER BY logged_at DESC LIMIT 5;
+```
+> 📸 **צלמי** — שורות הלוג שנוצרו
 
 **[View main_inventory_operations.sql](./Stage%204/main_inventory_operations.sql)**
 
@@ -2319,7 +2462,55 @@ END;
 $$;
 ```
 
-**הוכחת הרצה:** ← יש להוסיף כאן צילום מסך של FETCH ALL + פלט NOTICE
+**הוכחת הרצה — Main Program 2:**
+
+**שלב 1 — לפני ההרצה (שעות Nova לפני האיזון):**
+```sql
+SELECT w.e_id, w.v_id, w.hours
+FROM works_on w
+JOIN product_variants v ON w.v_id = v.v_id
+JOIN products p ON v.p_id = p.p_id
+WHERE p.p_brand = 'Nova'
+LIMIT 10;
+```
+> 📸 **צלמי** — שעות לפני
+
+**שלב 2 — הרצת Part A (REF CURSOR):**
+```sql
+BEGIN;
+SELECT fn_get_low_stock_report(50, NULL);
+FETCH ALL FROM low_stock_cur;
+COMMIT;
+```
+> 📸 **צלמי** — תוצאות FETCH ALL (דוח מלאי נמוך)
+
+**שלב 3 — הרצת Part B (Procedure + סיכום):**
+```sql
+DO $$
+DECLARE v_adj INTEGER := 0; v_rec RECORD;
+BEGIN
+    RAISE NOTICE '=== MAIN PROGRAM 2 – Production & Report ===';
+    CALL proc_balance_nova_production_hours(8.0, v_adj);
+    RAISE NOTICE 'Production rows rebalanced: %', v_adj;
+    FOR v_rec IN
+        SELECT log_id, e_id, v_id, old_hours, new_hours
+        FROM production_hours_log ORDER BY log_id DESC LIMIT 10
+    LOOP
+        RAISE NOTICE '  log=% e=% v=% old=% new=%',
+            v_rec.log_id, v_rec.e_id, v_rec.v_id,
+            v_rec.old_hours, v_rec.new_hours;
+    END LOOP;
+    RAISE NOTICE '=== Done ===';
+END;
+$$;
+```
+> 📸 **צלמי** — פלט הודעות ה-NOTICE
+
+**שלב 4 — אחרי ההרצה (לוג השינויים):**
+```sql
+SELECT * FROM production_hours_log ORDER BY log_id DESC LIMIT 10;
+```
+> 📸 **צלמי** — שורות הלוג עם old_hours ו-new_hours
 
 **[View main_production_and_report.sql](./Stage%204/main_production_and_report.sql)**
 
