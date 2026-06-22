@@ -1,6 +1,8 @@
 from typing import Any
-
+    
+# pyrefly: ignore [missing-import]
 from fastapi import APIRouter, Depends, HTTPException, Query
+# pyrefly: ignore [missing-import]
 from pydantic import BaseModel
 
 from app.auth import get_current_user
@@ -51,7 +53,7 @@ def _serialize_fk(fk: ForeignKeyMeta) -> dict[str, Any]:
 
 
 @router.get("")
-def get_all_tables() -> list[dict[str, str]]:
+def get_all_tables() -> list[dict[str, Any]]:
     return [{"name": t.name, "label": t.label, "read_only": t.read_only} for t in list_tables()]
 
 
@@ -181,8 +183,11 @@ def create_row(table_name: str, body: RowPayload) -> dict[str, Any]:
     placeholders = ", ".join(f"%({k})s" for k in data.keys())
     sql = f"INSERT INTO {meta.name} ({cols}) VALUES ({placeholders}) RETURNING *"
 
-    with get_db() as conn:
-        row = fetch_one(conn, sql, data)
+    try:
+        with get_db() as conn:
+            row = fetch_one(conn, sql, data)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
     return {"data": row}
 
 
@@ -220,8 +225,11 @@ def update_row(table_name: str, body: RowPayload) -> dict[str, Any]:
     else:
         params = {**set_cols, meta.primary_key: data[meta.primary_key]}
 
-    with get_db() as conn:
-        row = fetch_one(conn, sql, params)
+    try:
+        with get_db() as conn:
+            row = fetch_one(conn, sql, params)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
     if not row:
         raise HTTPException(status_code=404, detail="Record not found")
     return {"data": row}
@@ -239,14 +247,17 @@ def delete_row(
     if meta.read_only:
         raise HTTPException(status_code=403, detail="Table is read-only")
 
-    with get_db() as conn:
-        if is_composite_pk(meta):
-            pk_values = pk.split(",")
-            pk_cols = meta.primary_key
-            where = " AND ".join(f"{c} = %s" for c in pk_cols)
-            affected = execute(conn, f"DELETE FROM {meta.name} WHERE {where}", tuple(pk_values))
-        else:
-            affected = execute(conn, f"DELETE FROM {meta.name} WHERE {meta.primary_key} = %s", (pk,))
+    try:
+        with get_db() as conn:
+            if is_composite_pk(meta):
+                pk_values = pk.split(",")
+                pk_cols = meta.primary_key
+                where = " AND ".join(f"{c} = %s" for c in pk_cols)
+                affected = execute(conn, f"DELETE FROM {meta.name} WHERE {where}", tuple(pk_values))
+            else:
+                affected = execute(conn, f"DELETE FROM {meta.name} WHERE {meta.primary_key} = %s", (pk,))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     if affected == 0:
         raise HTTPException(status_code=404, detail="Record not found")

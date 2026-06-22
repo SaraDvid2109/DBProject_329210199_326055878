@@ -1,5 +1,6 @@
 from typing import Any
 
+# pyrefly: ignore [missing-import]
 from fastapi import APIRouter, Depends, Query
 
 from app.auth import get_current_user

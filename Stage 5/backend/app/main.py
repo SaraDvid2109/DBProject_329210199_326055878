@@ -1,5 +1,6 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.routers import auth, dashboard, order_items, orders, required, tables, works_on
 
@@ -24,6 +25,11 @@ app.include_router(order_items.router, prefix="/api")
 app.include_router(works_on.router, prefix="/api")
 app.include_router(required.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
+
+
+@app.exception_handler(Exception)
+async def generic_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse(status_code=500, content={"detail": str(exc)})
 
 
 @app.get("/api/health")
