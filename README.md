@@ -2872,19 +2872,19 @@ Every editable table fully supports the 4 CRUD operations:
 ## Screenshots & Demonstrations
 
 ### 1. System Login Screen
-![Login Screen](./Stage%205/image.png)
+![Login Screen](./Stage%205/pages_img/image.png)
 
 ### 2. Main Dashboard — Stage 2 Queries & KPI Cards
-![Dashboard](./Stage%205/image-1.png)
+![Dashboard](./Stage%205/pages_img/image-1.png)
 
 ### 3. Human-Readable Foreign Keys (JOINs)
-![Foreign Keys](./Stage%205/image-2.png)
+![Foreign Keys](./Stage%205/pages_img/image-2.png)
 
 ### 4. Table Management & Smart Update
-![Smart Update](./Stage%205/image-3.png)
+![Smart Update](./Stage%205/pages_img/image-3.png)
 
 ### 5. Executing a Stage 4 Procedure
-![Stage 4 Procedure](./Stage%205/image-4.png)
+![Stage 4 Procedure](./Stage%205/pages_img/image-4.png)
 
 
 ## Troubleshooting
