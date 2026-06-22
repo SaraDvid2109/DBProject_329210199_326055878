@@ -43,6 +43,19 @@
   - [Main Programs](#main-programs)
   - [Programming Elements Matrix](#programming-elements-matrix)
 
+- [Stage 5: GUI Application (Web Interface)](#stage-5-gui-application-web-interface)
+  - [Stage 5 Files](#stage-5-files)
+  - [Overview](#overview)
+  - [Tech Stack](#tech-stack)
+  - [Project Structure](#project-structure)
+  - [Installation & Setup](#installation--setup)
+  - [Architecture & Data Flow](#architecture--data-flow)
+  - [System Features](#system-features)
+  - [Advanced SQL Integration](#advanced-sql-integration)
+  - [API Reference](#api-reference)
+  - [Screenshots & Demonstrations](#screenshots--demonstrations)
+  - [Troubleshooting](#troubleshooting)
+
 
 ## Introduction
 The **ClothoHub Database** is a comprehensive procurement and inventory management system for fashion retailers. 
@@ -2613,3 +2626,275 @@ SELECT * FROM production_hours_log ORDER BY log_id DESC LIMIT 10;
 | Loops | ✓ | ✓ | ✓ | ✓ | | |
 | EXCEPTION | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | RECORD | ✓ | ✓ | ✓ | ✓ | | |
+
+
+---
+
+# Stage 5: GUI Application (Web Interface)
+
+## Stage 5 Files
+
+| File | Description |
+|:-----|:------------|
+| **[README.md](./Stage%205/README.md)** | Stage 5 standalone documentation |
+| **[backend/app/main.py](./Stage%205/backend/app/main.py)** | FastAPI entry point — CORS, routers, global error handler |
+| **[backend/app/config.py](./Stage%205/backend/app/config.py)** | Environment settings (DB credentials, JWT secret) |
+| **[backend/app/database.py](./Stage%205/backend/app/database.py)** | PostgreSQL connection manager (psycopg2, context manager) |
+| **[backend/app/auth.py](./Stage%205/backend/app/auth.py)** | JWT creation & verification, route protection dependency |
+| **[backend/app/table_metadata.py](./Stage%205/backend/app/table_metadata.py)** | Central schema registry — PKs, FKs, read-only flags per table |
+| **[backend/app/sql_fragments.py](./Stage%205/backend/app/sql_fragments.py)** | Reusable JOIN/SELECT fragments per table for FK resolution |
+| **[backend/app/routers/auth.py](./Stage%205/backend/app/routers/auth.py)** | `POST /api/auth/login` — validates credentials, returns JWT |
+| **[backend/app/routers/tables.py](./Stage%205/backend/app/routers/tables.py)** | Generic CRUD + Smart Update + FK options for all tables |
+| **[backend/app/routers/works_on.py](./Stage%205/backend/app/routers/works_on.py)** | `GET /api/works-on` — employee–variant assignments with JOINs |
+| **[backend/app/routers/required.py](./Stage%205/backend/app/routers/required.py)** | `GET /api/required` — material requirements per variant |
+| **[backend/app/routers/orders.py](./Stage%205/backend/app/routers/orders.py)** | Stock orders with sync procedure button |
+| **[backend/app/routers/order_items.py](./Stage%205/backend/app/routers/order_items.py)** | Order line items with human-readable variant descriptions |
+| **[backend/app/routers/dashboard.py](./Stage%205/backend/app/routers/dashboard.py)** | Dashboard endpoints — Stage 2 queries + Stage 4 functions |
+| **[backend/run_tests.py](./Stage%205/backend/run_tests.py)** | Full API test suite — 187 tests covering Auth, CRUD, monkey tests |
+| **[frontend/src/pages/Dashboard.tsx](./Stage%205/frontend/src/pages/Dashboard.tsx)** | Dashboard page — KPI cards, stock alerts, active suppliers |
+| **[frontend/src/pages/TableCrud.tsx](./Stage%205/frontend/src/pages/TableCrud.tsx)** | Generic CRUD table page — works for all 14 database tables |
+| **[frontend/src/pages/Employee.tsx](./Stage%205/frontend/src/pages/Employee.tsx)** | Employee management (e_id, e_name, role, salary) |
+| **[frontend/src/pages/Material.tsx](./Stage%205/frontend/src/pages/Material.tsx)** | Raw material management (m_id, m_name, weight_per_meter) |
+| **[frontend/src/pages/OrderItems.tsx](./Stage%205/frontend/src/pages/OrderItems.tsx)** | Order items with readable variant names (JOIN) |
+| **[frontend/src/pages/ProductionHours.tsx](./Stage%205/frontend/src/pages/ProductionHours.tsx)** | Works-on & production hours with employee + variant JOIN |
+
+
+## Overview
+בשלב זה פיתחנו ממשק ווב מלא לניהול מסד הנתונים **ClothoHub**. הממשק מחליף את העבודה הישירה ב-pgAdmin ומספק לספקים, מנהלי לוגיסטיקה ומנהלי ייצור סביבה נוחה, מאובטחת וידידותית למשתמש.
+
+The application provides:
+- **Login Screen** — JWT-secured gateway to the entire system
+- **Dashboard** — KPI cards with real-time stock value, active suppliers, and low-stock alerts
+- **Full CRUD** — Create, Read, Update, Delete for all 14 database tables
+- **Smart Update** — entering a primary key auto-fills all other fields from the server
+- **Human-Readable Foreign Keys** — `JOIN` queries replace raw IDs with meaningful names on every screen
+- **Organic SQL Integration** — Stage 2 queries and Stage 4 functions/procedures are embedded directly into business screens, not in a separate "technical" page
+
+
+## Tech Stack
+
+| Layer | Technology | Role |
+|:------|:-----------|:-----|
+| **Database** | PostgreSQL | Data storage, functions, triggers from Stages 1–4 |
+| **Backend** | FastAPI + psycopg2 | REST API, PostgreSQL connection |
+| **Auth** | JWT (python-jose) | Route protection, stateless sessions |
+| **Frontend** | React 18 + TypeScript | User interface |
+| **Styling** | Tailwind CSS | Glassmorphism design system |
+| **Build Tool** | Vite | Fast dev server and production bundler |
+
+
+## Project Structure
+
+```
+Stage 5/
+├── README.md
+├── backend/
+│   ├── requirements.txt           ← Python dependencies
+│   ├── run_tests.py               ← Full API test suite (187 tests)
+│   └── app/
+│       ├── main.py                ← FastAPI app, CORS, global error handler
+│       ├── config.py              ← Reads .env (DB credentials, JWT secret)
+│       ├── database.py            ← psycopg2 connection context manager
+│       ├── auth.py                ← JWT encode/decode, Bearer dependency
+│       ├── table_metadata.py      ← PK/FK/read-only registry for all 14 tables
+│       ├── sql_fragments.py       ← Per-table JOIN/SELECT fragments
+│       └── routers/
+│           ├── auth.py            ← POST /api/auth/login
+│           ├── tables.py          ← Generic CRUD (all tables)
+│           ├── works_on.py        ← GET /api/works-on
+│           ├── required.py        ← GET /api/required
+│           ├── orders.py          ← Stock orders + sync button
+│           ├── order_items.py     ← Order items with variant JOINs
+│           └── dashboard.py       ← Stage 2 queries + Stage 4 functions
+└── frontend/
+    ├── package.json
+    ├── vite.config.ts
+    └── src/
+        ├── api/client.ts          ← Axios HTTP client with JWT header
+        ├── context/AuthContext.tsx ← Global auth state
+        ├── components/
+        │   ├── Login.tsx
+        │   ├── Layout.tsx         ← Sidebar navigation
+        │   └── ProtectedRoute.tsx
+        └── pages/
+            ├── Dashboard.tsx
+            ├── TableCrud.tsx      ← Generic CRUD page
+            ├── Employee.tsx
+            ├── Material.tsx
+            ├── OrderItems.tsx
+            └── ProductionHours.tsx
+```
+
+
+## Installation & Setup
+
+### Prerequisites
+1. **PostgreSQL** installed and running (port 5433)
+2. Database `stage 4` created and populated through Stages 1–4:
+   - Stage 1: `createTables.sql` + data population scripts
+   - Stage 2: `Queries.sql`, constraints, indexes
+   - Stage 3: `Integrate.sql` (schema integration)
+   - Stage 4: `install_stage4.sql` (functions, procedures, triggers)
+3. **Python 3.11+**
+4. **Node.js 18+** and **npm**
+
+### 1. Environment Variables
+
+וודאו שקיים קובץ `.env` בתיקיית השורש של הפרויקט:
+
+```env
+DB_NAME=stage 4
+DB_USER=postgres
+DB_PASSWORD=your_password
+DB_HOST=localhost
+DB_PORT=5433
+
+APP_USERNAME=admin
+APP_PASSWORD=clothohub2025
+JWT_SECRET=your-secret-key-here
+```
+
+### 2. Backend Setup
+
+```bash
+# From the project root directory:
+cd "Stage 5/backend"
+
+# Activate the shared virtual environment:
+..\..\venv\Scripts\activate        # Windows
+source ../../venv/bin/activate     # Linux/Mac
+
+# Start the server:
+uvicorn app.main:app --reload --port 8000
+```
+
+Verify the server is running: open `http://127.0.0.1:8000/docs` to access the Swagger UI.
+
+### 3. Frontend Setup
+
+```bash
+cd "Stage 5/frontend"
+npm install
+npm run dev
+```
+
+Open: `http://localhost:5173`
+
+**Default Login:** `admin` / `clothohub2025`
+
+### 4. Run the API Test Suite
+
+```bash
+# With backend running on port 8000:
+cd "Stage 5/backend"
+python run_tests.py
+# Expected result: 187/187 passed (100%)
+```
+
+
+## Architecture & Data Flow
+
+```
+┌─────────────────┐      JWT Bearer      ┌──────────────────┐      SQL      ┌───────────────┐
+│   Browser       │  ──────────────────► │  FastAPI         │  ──────────► │  PostgreSQL   │
+│   React + TS    │  ◄────────────────── │  Port 8000       │  ◄────────── │  stage 4 DB   │
+│   Port 5173     │      JSON            └──────────────────┘   rows       └───────────────┘
+└─────────────────┘
+```
+
+1. המשתמש מתחבר דרך **מסך ההתחברות** → השרת מאמת פרטים ומחזיר טוקן JWT
+2. כל בקשה ל-API כוללת `Authorization: Bearer <token>` ← מוגן מצד שרת
+3. **לוח הבקרה** טוען נתונים אמיתיים: שאילתות Stage 2 + פונקציות Stage 4
+4. **דפי טבלה** מבצעים CRUD גנרי דרך `/api/tables/{table_name}`
+5. **Smart Update:** `GET /api/tables/{table}/record?pk=X` מחזיר רשומה קיימת לטופס העריכה
+6. **FK Options:** `GET /api/tables/{table}/fk-options/{column}` מספק רשימת dropdown קריאה
+
+
+## System Features
+
+### Full CRUD Capabilities
+The system provides a **Login screen** as the main gateway. Once authenticated, the sidebar navigation grants access to all **14 database tables**, including junction tables (`WORKS_ON`, `REQUIRED`) and read-only audit log tables.
+
+Every editable table fully supports the 4 CRUD operations:
+
+| Operation | HTTP Method | Endpoint | Notes |
+|:----------|:------------|:---------|:------|
+| **Create** | `POST` | `/api/tables/{name}` | Provide all required fields including PK |
+| **Read All** | `GET` | `/api/tables/{name}?limit=&offset=` | Paginated, FK-resolved |
+| **Read One** | `GET` | `/api/tables/{name}/record?pk=` | Smart Update fetch |
+| **Update** | `PUT` | `/api/tables/{name}` | Partial update (only changed fields) |
+| **Delete** | `DELETE` | `/api/tables/{name}?pk=` | With confirmation dialog |
+
+### Smart Update
+בעת בחירת רשומה לעדכון, המערכת מזהה את המפתח הראשי ומושכת אוטומטית את כל שאר השדות מהשרת לתוך טופס העריכה. המשתמש רואה את הנתונים הקיימים ויכול לשנות רק את הנחוץ.
+
+### Human-Readable Foreign Keys (JOINs)
+בהתאם לדרישות הפרויקט, מזהים גולמיים אינם מוצגים לעולם בממשק. בכל המסכים (כגון `Order Items` ו-`Production Hours`), SQL `JOIN` מבוצע ברקע ומציג מידע משמעותי — למשל `"Gap Sporty Socks – Forest Green, Size M"` במקום Variant ID 4.
+
+### Read-Only Protection
+טבלאות לוג שמתעדכנות אוטומטית דרך טריגרים (`variant_audit_log`, `replenishment_log`, `production_hours_log`) מוגנות ב-**403 Forbidden** לכל ניסיון כתיבה מהממשק.
+
+
+## Advanced SQL Integration
+
+השילוב נעשה **בתוך המסכים העסקיים הרגילים** — ללא לשונית "שאילתות טכניות" נפרדת:
+
+| Source | Integration in App | Location |
+|:-------|:-------------------|:---------|
+| Query 1 (Stage 2) | Warehouse stock value per warehouse | Dashboard — KPI card |
+| Query 2 (Stage 2) | Active suppliers this quarter | Dashboard — suppliers panel |
+| `fn_get_low_stock_report` (Stage 4) | Low stock alerts below threshold | Dashboard — alerts list |
+| `proc_sync_delivered_orders` (Stage 4) | "Sync Delivered Orders" action button | Stock Orders screen |
+| `proc_balance_nova_production_hours` (Stage 4) | "Balance Nova Hours" action button | Production Hours screen |
+
+
+## API Reference
+
+| Method | Endpoint | Description |
+|:-------|:---------|:------------|
+| `POST` | `/api/auth/login` | Authenticate and receive JWT token |
+| `GET` | `/api/tables` | List all 14 tables with metadata |
+| `GET` | `/api/tables/{name}/schema` | Get table schema (PK, columns, FK info) |
+| `GET` | `/api/tables/{name}` | Get paginated rows (FK-resolved) |
+| `GET` | `/api/tables/{name}/record?pk=` | Smart Update — fetch single record |
+| `GET` | `/api/tables/{name}/fk-options/{col}` | FK dropdown options (value + label) |
+| `POST` | `/api/tables/{name}` | Insert new row |
+| `PUT` | `/api/tables/{name}` | Update existing row |
+| `DELETE` | `/api/tables/{name}?pk=` | Delete row by primary key |
+| `GET` | `/api/works-on` | Employee–variant assignments (with JOINs) |
+| `GET` | `/api/required` | Material requirements per variant |
+| `GET` | `/api/dashboard/warehouse-stock-value` | Stage 2 Query 1 |
+| `GET` | `/api/dashboard/active-suppliers-quarter` | Stage 2 Query 2 |
+| `GET` | `/api/dashboard/low-stock-alerts?threshold=` | Stage 4 `fn_get_low_stock_report` |
+| `GET` | `/api/health` | Server health check |
+
+
+## Screenshots & Demonstrations
+
+### 1. System Login Screen
+![Login Screen](./Stage%205/image.png)
+
+### 2. Main Dashboard — Stage 2 Queries & KPI Cards
+![Dashboard](./Stage%205/image-1.png)
+
+### 3. Human-Readable Foreign Keys (JOINs)
+![Foreign Keys](./Stage%205/image-2.png)
+
+### 4. Table Management & Smart Update
+![Smart Update](./Stage%205/image-3.png)
+
+### 5. Executing a Stage 4 Procedure
+![Stage 4 Procedure](./Stage%205/image-4.png)
+
+
+## Troubleshooting
+
+| Problem | Solution |
+|:--------|:---------|
+| `connection refused` to PostgreSQL | Ensure PostgreSQL is running; verify `.env` credentials (host, port, dbname) |
+| `401 Unauthorized` on every request | Re-login; check JWT has not expired (default: 30 min) |
+| Stage 4 functions not found | Run `Stage 4/install_stage4.sql` in pgAdmin before starting the backend |
+| Stage 3 tables missing | Run `Stage 3/Integrate.sql` before Stage 4 scripts |
+| CORS errors in browser | Ensure backend runs on port **8000** and frontend on **5173** |
+| `500` on POST/PUT | Check that you are providing the Primary Key — columns have no auto-increment (SERIAL) |
+| Module not found (Python) | Activate the virtual environment: `venv\Scripts\activate` |
