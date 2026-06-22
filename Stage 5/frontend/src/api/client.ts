@@ -147,12 +147,13 @@ export interface TableSchema {
   label: string;
   primary_key: string | string[];
   read_only: boolean;
-  columns: { column_name: string; data_type: string; is_nullable: string }[];
+  columns: { column_name: string; data_type: string; is_nullable: string; column_default: string | null }[];
   foreign_keys: {
     column: string;
     ref_table: string;
     label: string;
   }[];
+  column_choices: Record<string, string[]>;
 }
 
 export interface WarehouseStockRow {

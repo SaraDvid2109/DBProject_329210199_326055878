@@ -20,6 +20,7 @@ class TableMeta:
     read_only: bool = False
     foreign_keys: list[ForeignKeyMeta] = field(default_factory=list)
     hidden_columns: list[str] = field(default_factory=list)
+    choices: dict[str, list[str]] = field(default_factory=dict)  # column → allowed values list
 
 
 TABLES: dict[str, TableMeta] = {
@@ -40,6 +41,9 @@ TABLES: dict[str, TableMeta] = {
         foreign_keys=[
             ForeignKeyMeta("c_id", "category", "c_id", ["c_name"], "Category"),
         ],
+        choices={
+            "p_brand": ["Zara", "Nike", "Levi s", "Adidas", "H&M", "Gucci", "Prada", "Uniqlo", "Diesel", "Gap", "Nova"],
+        },
     ),
     "product_variants": TableMeta(
         name="product_variants",
@@ -49,6 +53,11 @@ TABLES: dict[str, TableMeta] = {
             ForeignKeyMeta("p_id", "products", "p_id", ["p_name", "p_brand"], "Product"),
             ForeignKeyMeta("w_id", "warehouses", "w_id", ["w_location"], "Warehouse"),
         ],
+        choices={
+            "v_color": ["Black", "White", "Navy Blue", "Charcoal Grey", "Forest Green", "Burgundy", "Beige", "Royal Blue"],
+            "body_category": ["Adults", "Unisex", "Maternity", "Plus Size", "Kids", "One Size", "Infants", "Women", "Men"],
+            "fit_type": ["Slim", "Regular", "Oversized", "Wide Fit", "Standard Fit", "Narrow Fit", "One Size"],
+        },
     ),
     "suppliers": TableMeta(
         name="suppliers",
@@ -62,6 +71,9 @@ TABLES: dict[str, TableMeta] = {
         foreign_keys=[
             ForeignKeyMeta("s_id", "suppliers", "s_id", ["s_name"], "Supplier"),
         ],
+        choices={
+            "order_status": ["Pending", "Shipped", "Delivered"],
+        },
     ),
     "order_items": TableMeta(
         name="order_items",

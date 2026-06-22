@@ -31,6 +31,7 @@ export default function TableCrud() {
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [fkOptions, setFkOptions] = useState<Record<string, { value: unknown; label: string }[]>>({});
   const [actionLoading, setActionLoading] = useState(false);
+  const [formError, setFormError] = useState(""); // error shown inside the form
 
   const fkColumns = new Set(schema?.foreign_keys.map((f) => f.column) ?? []);
   const pk = schema?.primary_key;
@@ -103,6 +104,7 @@ export default function TableCrud() {
     setFormData(emptyForm());
     setMessage("");
     setError("");
+    setFormError("");
   }
 
   function startUpdate(row: Record<string, unknown>) {
@@ -118,6 +120,7 @@ export default function TableCrud() {
     setFormData(data);
     setMessage("");
     setError("");
+    setFormError("");
   }
 
   async function smartFill(pkValue: string) {
@@ -154,6 +157,7 @@ export default function TableCrud() {
     setActionLoading(true);
     setError("");
     setMessage("");
+    setFormError("");
     try {
       const payload: Record<string, unknown> = {};
       for (const [key, val] of Object.entries(formData)) {
@@ -177,7 +181,9 @@ export default function TableCrud() {
       setMode(null);
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? String(err.message) : "Failed to save");
+      const msg = err instanceof ApiError ? String(err.message) : "Failed to save";
+      setFormError(msg);   // show error INSIDE the form
+      setError(msg);       // also show at top for visibility
     } finally {
       setActionLoading(false);
     }
@@ -314,6 +320,9 @@ export default function TableCrud() {
                     <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-700">
                       {fkMeta?.label ?? name}
                       {isPk && " (PK)"}
+                      {col.is_nullable === "NO" && !col.column_default && !isPk && (
+                        <span className="ml-1 text-red-500">*</span>
+                      )}
                     </label>
                     {fkMeta && fkOptions[name] ? (
                       <select
@@ -332,10 +341,50 @@ export default function TableCrud() {
                           </option>
                         ))}
                       </select>
+                    ) : schema.column_choices?.[name] ? (
+                      // Column has CHECK constraint choices → render dropdown
+                      <select
+                        className="input-field"
+                        value={formData[name] ?? ""}
+                        onChange={(e) =>
+                          setFormData((prev) => ({ ...prev, [name]: e.target.value }))
+                        }
+                        required={col.is_nullable === "NO" && mode === "create"}
+                        disabled={mode === "update" && isPk}
+                      >
+                        <option value="">— Select —</option>
+                        {schema.column_choices[name].map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
                     ) : (
                       <input
                         className="input-field"
-                        type="text"
+                        type={
+                          name.endsWith('_email') ? 'email' :
+                          name.endsWith('_phone') ? 'tel' :
+                          ['integer', 'numeric', 'double precision'].includes(col.data_type) ? 'number' :
+                          col.data_type === 'date' ? 'date' :
+                          'text'
+                        }
+                        step={['numeric', 'double precision'].includes(col.data_type) ? '0.01' : undefined}
+                        min={
+                          ['quantity', 'quantity_on_hand', 'total_amount', 'total_items_count', 'amount', 'unit_cost', 'p_price', 'work_time', 'hours', 'capacity'].includes(name) ? "0" :
+                          name === 'year' ? "2020" :
+                          name === 'rating' ? "1" :
+                          undefined
+                        }
+                        max={
+                          name === 'year' ? "2100" :
+                          name === 'rating' ? "5" :
+                          undefined
+                        }
+                        pattern={
+                          name.endsWith('_phone') ? "^\\+?[\\d\\s-]{9,15}$" :
+                          undefined
+                        }
                         value={formData[name] ?? ""}
                         onChange={(e) =>
                           setFormData((prev) => ({ ...prev, [name]: e.target.value }))
@@ -349,6 +398,15 @@ export default function TableCrud() {
                 );
               })}
           </div>
+
+          {/* Error banner INSIDE the form — prominent and close to the save button */}
+          {formError && (
+            <div className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-800 backdrop-blur-sm">
+              <span className="mr-2 text-base font-bold">Error:</span>
+              {formError}
+            </div>
+          )}
+
           <div className="flex gap-3">
             <button type="submit" className="btn-primary" disabled={actionLoading}>
               {actionLoading ? "Saving..." : "Save"}
@@ -359,6 +417,7 @@ export default function TableCrud() {
               onClick={() => {
                 setMode(null);
                 setFormData({});
+                setFormError("");
               }}
             >
               Cancel

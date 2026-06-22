@@ -1,4 +1,5 @@
 from typing import Any
+import re
     
 # pyrefly: ignore [missing-import]
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -26,6 +27,7 @@ class TableInfo(BaseModel):
     read_only: bool
     columns: list[dict[str, Any]]
     foreign_keys: list[dict[str, Any]]
+    column_choices: dict[str, list[str]] = {}
 
 
 class RowPayload(BaseModel):
@@ -52,6 +54,98 @@ def _serialize_fk(fk: ForeignKeyMeta) -> dict[str, Any]:
     }
 
 
+def _friendly_error(exc: Exception, meta_choices: dict[str, list[str]] | None = None) -> str:
+    """Convert psycopg2 constraint errors to human-readable messages."""
+    msg = str(exc)
+
+    # NOT NULL violation
+    if "violates not-null constraint" in msg or "null value in column" in msg:
+        m = re.search(r'column "(\w+)"', msg)
+        col = m.group(1) if m else "a required field"
+        return f"Required field '{col}' cannot be empty."
+
+    # UNIQUE / duplicate key
+    if "violates unique constraint" in msg or "duplicate key value" in msg:
+        m = re.search(r"Key \((.+?)\)=\((.+?)\)", msg)
+        if m:
+            return f"Duplicate value: a record with {m.group(1)} = '{m.group(2)}' already exists."
+        return "Duplicate key: a record with this ID already exists."
+
+    # FOREIGN KEY violation
+    if "violates foreign key constraint" in msg:
+        m = re.search(r"Key \((.+?)\)=\((.+?)\)", msg)
+        if m:
+            return f"Invalid reference: {m.group(1)} = '{m.group(2)}' does not exist in the referenced table."
+        return "Foreign key violation: the referenced record does not exist."
+
+    # CHECK violation
+    if "violates check constraint" in msg:
+        m = re.search(r'violates check constraint "(\w+)"', msg)
+        constraint = m.group(1) if m else ""
+        # Try to match constraint name to a column with known choices
+        if meta_choices:
+            for col, allowed in meta_choices.items():
+                if col in constraint.lower() or constraint.lower() in col:
+                    return (
+                        f"Invalid value for '{col}'. "
+                        f"Allowed values: {', '.join(allowed)}"
+                    )
+        return f"Value violates constraint '{constraint}'. Please check the allowed values for this field."
+
+    # Datatype mismatch
+    if "invalid input syntax" in msg:
+        m = re.search(r'invalid input syntax for type (\w+): "(.+?)"', msg)
+        if m:
+            return f"Invalid value '{m.group(2)}': expected a {m.group(1)} value."
+
+    # Fallback: return the raw message
+    return msg
+
+
+def _validate_business_rules(meta: TableMeta, data: dict[str, Any], conn, is_update=False):
+    import re
+    phone_pattern = re.compile(r'^\+?[\d\s-]{9,15}$')
+    email_pattern = re.compile(r'^[\w\.-]+@[\w\.-]+\.\w+$')
+
+    for k, v in data.items():
+        if k.endswith('_phone') and v:
+            if not phone_pattern.match(str(v)):
+                raise HTTPException(status_code=400, detail=f"Invalid phone number format for '{k}'")
+        if k.endswith('_email') and v:
+            if not email_pattern.match(str(v)):
+                raise HTTPException(status_code=400, detail=f"Invalid email format for '{k}'")
+        if k in ['quantity', 'quantity_on_hand', 'total_amount', 'total_items_count', 'amount', 'unit_cost', 'p_price', 'work_time', 'hours'] and v is not None:
+            if float(v) < 0:
+                raise HTTPException(status_code=400, detail=f"Value for '{k}' must be non-negative")
+
+    if meta.name == 'product_variants':
+        p_id = data.get('p_id')
+        if is_update and not p_id:
+            v_id = data.get('v_id')
+            if v_id:
+                row = fetch_one(conn, "SELECT p_id FROM product_variants WHERE v_id = %(v_id)s", {"v_id": v_id})
+                if row:
+                    p_id = row['p_id']
+        
+        if p_id:
+            prod = fetch_one(conn, "SELECT p_brand, c_id FROM products WHERE p_id = %(p_id)s", {"p_id": p_id})
+            if prod:
+                p_brand = prod['p_brand']
+                c_id = prod['c_id']
+                
+                if 'work_time' in data:
+                    work_time = data.get('work_time')
+                    if p_brand != 'Nova' and work_time is not None and float(work_time) > 0:
+                        raise HTTPException(status_code=400, detail="Only 'Nova' brand products can have production work_time. Must be empty for others.")
+                        
+                if 'w_id' in data and data.get('w_id') is not None:
+                    expected_w_id = 16 if p_brand == 'Nova' else c_id
+                    if int(data['w_id']) != int(expected_w_id):
+                        wh = fetch_one(conn, "SELECT w_location FROM warehouses WHERE w_id = %(w_id)s", {"w_id": expected_w_id})
+                        w_name = wh['w_location'] if wh else str(expected_w_id)
+                        raise HTTPException(status_code=400, detail=f"Warehouse constraint failed. Product belongs to warehouse: {w_name} based on brand/category specialization.")
+
+
 @router.get("")
 def get_all_tables() -> list[dict[str, Any]]:
     return [{"name": t.name, "label": t.label, "read_only": t.read_only} for t in list_tables()]
@@ -74,6 +168,7 @@ def get_schema(table_name: str) -> TableInfo:
         read_only=meta.read_only,
         columns=columns,
         foreign_keys=[_serialize_fk(fk) for fk in meta.foreign_keys],
+        column_choices=meta.choices,
     )
 
 
@@ -185,9 +280,10 @@ def create_row(table_name: str, body: RowPayload) -> dict[str, Any]:
 
     try:
         with get_db() as conn:
+            _validate_business_rules(meta, data, conn, is_update=False)
             row = fetch_one(conn, sql, data)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail=_friendly_error(exc, meta.choices)) from exc
     return {"data": row}
 
 
@@ -227,9 +323,10 @@ def update_row(table_name: str, body: RowPayload) -> dict[str, Any]:
 
     try:
         with get_db() as conn:
+            _validate_business_rules(meta, params, conn, is_update=True)
             row = fetch_one(conn, sql, params)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail=_friendly_error(exc, meta.choices)) from exc
     if not row:
         raise HTTPException(status_code=404, detail="Record not found")
     return {"data": row}
