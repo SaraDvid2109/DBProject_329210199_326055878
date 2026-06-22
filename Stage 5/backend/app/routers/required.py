@@ -13,7 +13,7 @@ LIST_SQL = f"""
         r.m_id,
         r.v_id,
         r.amount,
-        COALESCE(m.material_name, 'Unknown Material') AS material_name,
+        COALESCE(m.m_name, 'Unknown Material') AS material_name,
         {VARIANT_DETAILS_EXPR} AS variant_details
     FROM required r
     LEFT JOIN material m ON r.m_id = m.m_id

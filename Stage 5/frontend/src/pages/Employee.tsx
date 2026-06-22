@@ -3,10 +3,9 @@ import CrudTablePage from "../components/CrudTablePage";
 import { api } from "../api/client";
 
 const COLUMNS = [
-  { key: "employee_id", label: "Employee ID" },
-  { key: "employee_phone", label: "Phone" },
-  { key: "first_name", label: "First Name" },
-  { key: "last_name", label: "Last Name" },
+  { key: "e_id", label: "Employee ID" },
+  { key: "e_phone", label: "Phone" },
+  { key: "e_name", label: "Name" },
   { key: "role", label: "Role" },
   { key: "salary", label: "Salary" },
   { key: "hire_date", label: "Hire Date" },
@@ -32,8 +31,8 @@ export default function Employee() {
       tableName="employee"
       columns={COLUMNS}
       fetchRows={fetchRows}
-      getRowKey={(row) => String(row.employee_id)}
-      getRecordPk={(row) => String(row.employee_id)}
+      getRowKey={(row) => String(row.e_id)}
+      getRecordPk={(row) => String(row.e_id)}
       formatCell={formatCell}
     />
   );

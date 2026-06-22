@@ -70,7 +70,7 @@ TABLES: dict[str, TableMeta] = {
         foreign_keys=[
             ForeignKeyMeta("order_id", "stock_orders", "order_id", ["order_date", "order_status"], "Order"),
             ForeignKeyMeta("v_id", "product_variants", "v_id", ["v_color", "v_size"], "Variant"),
-            ForeignKeyMeta("m_id", "material", "m_id", ["material_name"], "Material"),
+            ForeignKeyMeta("m_id", "material", "m_id", ["m_name"], "Material"),
         ],
     ),
     "material": TableMeta(
@@ -81,14 +81,14 @@ TABLES: dict[str, TableMeta] = {
     "employee": TableMeta(
         name="employee",
         label="Employees",
-        primary_key="employee_id",
+        primary_key="e_id",
     ),
     "works_on": TableMeta(
         name="works_on",
         label="Production Hours",
         primary_key=["e_id", "v_id"],
         foreign_keys=[
-            ForeignKeyMeta("e_id", "employee", "employee_id", ["first_name", "last_name"], "Employee"),
+            ForeignKeyMeta("e_id", "employee", "e_id", ["e_name"], "Employee"),
             ForeignKeyMeta("v_id", "product_variants", "v_id", ["v_color", "v_size"], "Variant"),
         ],
     ),
@@ -97,7 +97,7 @@ TABLES: dict[str, TableMeta] = {
         label="Material Requirements",
         primary_key=["m_id", "v_id"],
         foreign_keys=[
-            ForeignKeyMeta("m_id", "material", "m_id", ["material_name"], "Material"),
+            ForeignKeyMeta("m_id", "material", "m_id", ["m_name"], "Material"),
             ForeignKeyMeta("v_id", "product_variants", "v_id", ["v_color", "v_size"], "Variant"),
         ],
     ),

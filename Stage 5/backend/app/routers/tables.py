@@ -86,9 +86,7 @@ def get_fk_options(table_name: str, column: str) -> list[dict[str, Any]]:
     if not fk:
         raise HTTPException(status_code=404, detail="Foreign key not found")
 
-    if fk.ref_table == "employee" and set(fk.display_columns) >= {"first_name", "last_name"}:
-        label_sql = " || ' ' || ".join(f"{c}::text" for c in fk.display_columns)
-    elif len(fk.display_columns) == 1:
+    if len(fk.display_columns) == 1:
         label_sql = f"{fk.display_columns[0]}::text"
     else:
         label_sql = " || ' – ' || ".join(f"{c}::text" for c in fk.display_columns)

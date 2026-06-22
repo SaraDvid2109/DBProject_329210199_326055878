@@ -7,5 +7,5 @@ VARIANT_DETAILS_EXPR = """
 """
 
 EMPLOYEE_NAME_EXPR = """
-    TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))
+    COALESCE(e.e_name, '')
 """

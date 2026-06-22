@@ -5,7 +5,7 @@ import { api } from "../api/client";
 const COLUMNS = [
   { key: "m_id", label: "Material ID" },
   { key: "weight_per_meter", label: "Weight / Meter" },
-  { key: "material_name", label: "Material Name" },
+  { key: "m_name", label: "Material Name" },
   { key: "color", label: "Color" },
   { key: "properties_json", label: "Properties" },
 ];

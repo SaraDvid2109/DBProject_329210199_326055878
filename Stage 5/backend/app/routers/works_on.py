@@ -16,7 +16,7 @@ LIST_SQL = f"""
         {EMPLOYEE_NAME_EXPR} AS employee_name,
         {VARIANT_DETAILS_EXPR} AS variant_details
     FROM works_on wo
-    LEFT JOIN employee e ON wo.e_id = e.employee_id
+    LEFT JOIN employee e ON wo.e_id = e.e_id
     LEFT JOIN product_variants pv ON wo.v_id = pv.v_id
     LEFT JOIN products p ON pv.p_id = p.p_id
     ORDER BY wo.e_id, wo.v_id
